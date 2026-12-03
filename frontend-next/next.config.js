@@ -1,6 +1,15 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: "/music/competition",
+        destination: "/events/nye-2026/blackleys-bucket",
+        permanent: true
+      }
+    ];
+  },
   outputFileTracingIncludes: { "/*": ["./assets/fonts/*.ttf"] },
   images: {
     remotePatterns: [

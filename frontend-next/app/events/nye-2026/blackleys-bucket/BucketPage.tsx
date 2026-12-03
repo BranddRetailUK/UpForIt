@@ -104,6 +104,9 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
             <p className="bucket-tagline">YOUR CHANCE TO PLAY AT NYE <em>2026</em></p>
             <ul className="bucket-stats" aria-label="Draw details"><li><strong>8</strong> DJs</li><li><strong>15</strong> MINUTES</li><li><strong>LIVE</strong> DRAW</li></ul>
             <a className="industrial-button bucket-button bucket-hero-button" href={state === "signed-out" ? `/account/login?next=${encodeURIComponent(BUCKET_PATH)}` : "#bucket-entry"}>{cta}</a>
+            {state === "signed-out" && (
+              <Link className="bucket-hero-ticket-link" href="/events/nye-2026#tickets">Buy an NYE ticket</Link>
+            )}
           </div>
         </div>
       </section>
@@ -138,7 +141,7 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
             {state === "no-ticket" && ticketPrompt && <div className="bucket-ticket-prompt bucket-gated" role="region" aria-labelledby="bucket-ticket-prompt-title" tabIndex={-1} ref={ticketPromptRef}>
               <h3 id="bucket-ticket-prompt-title">GET YOUR TICKET.</h3>
               <p>You need an NYE ticket to enter Blackley’s Bucket. Buy your ticket, then come back to submit your entry.</p>
-              <Link className="industrial-button bucket-button" href="/events/nye-2026">BUY A TICKET</Link>
+              <Link className="industrial-button bucket-button" href="/events/nye-2026#tickets">BUY A TICKET</Link>
             </div>}
           </> : entered ? <div className="bucket-success" role="status" tabIndex={-1} ref={resultRef}>
             <span className="bucket-success-check" aria-hidden="true">✓</span>
@@ -153,7 +156,7 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
           </div> : <div className="bucket-gated">
             <h3>{state === "signed-out" ? "GOT YOUR TICKET?" : "GET YOUR TICKET."}</h3>
             <p>{state === "signed-out" ? "Sign in to check your ticket and enter the bucket." : "An NYE ticket gets you through the door — and into the draw."}</p>
-            <Link className="industrial-button bucket-button" href={state === "signed-out" ? "/account/login?next=%2Fevents%2Fnye-2026%2Fblackleys-bucket" : "/events/nye-2026"}>{state === "signed-out" ? "SIGN IN" : "GET A TICKET"}</Link>
+            <Link className="industrial-button bucket-button" href={state === "signed-out" ? `/account/login?next=${encodeURIComponent(BUCKET_PATH)}` : "/events/nye-2026#tickets"}>{state === "signed-out" ? "SIGN IN" : "GET A TICKET"}</Link>
           </div>}
         </div>
       </section>

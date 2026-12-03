@@ -2,7 +2,6 @@ export const NAV_ITEMS = [
   { href: "/", label: "Home" },
   { href: "/events", label: "Events" },
   { href: "/music", label: "Music & Mixes" },
-  { href: "/music/competition", label: "Mix Competition" },
   { href: "/merch", label: "Merch" },
   { href: "/socials", label: "Socials" },
   { href: "/contact", label: "Contact" },
@@ -10,7 +9,7 @@ export const NAV_ITEMS = [
 ] as const;
 
 export const PRIMARY_NAV_ITEMS = NAV_ITEMS.filter(
-  (item) => item.href !== "/contact" && item.href !== "/music/competition"
+  (item) => item.href !== "/contact"
 );
 
 export const SOCIAL_LINKS = [

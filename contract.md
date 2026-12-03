@@ -106,6 +106,8 @@ favicon=frontend-next/app/icon.tsx; edge-rendered 512x512 smiley PNG
 global_cart=CartProvider mounted for every route; drawer and header count available site-wide
 
 [public_routes]
+/music/competition=permanently redirects old shared links to /events/nye-2026/blackleys-bucket; no public mix contest page, promotions or navigation links remain
+/events/nye-2026/blackleys-bucket=signed-out hero links directly to the NYE ticket selector and to sign-in for existing ticket holders; draw and eligibility rules are unchanged
 /=home hero, round logo, event/merch CTAs, featured event, ticket-holder 20% merch promo immediately above featured merch, email signup; legacy House Rules markup is hidden at every breakpoint
 /events=Summer Roundup card followed by the ticket-holder 20% merch promo; 26 September 2026; noon-11PM; McCarthys Sports Bar; links to native ticket sales
 /events/summer-roundup-2026=database-backed event detail and dedicated native ticket selector; multiple tickets go directly to ticket Stripe Checkout and never enter the merch cart; no booking fee
@@ -124,6 +126,7 @@ global_cart=CartProvider mounted for every route; drawer and header count availa
 /privacy=Meta advertising measurement disclosure and consent-management guidance
 
 [api_routes]
+/api/competition and descendants=no public routes; retired with the cancelled mix competition. Private admin history and database migrations are unchanged
 POST_/api/signup=accept JSON or form email; trim/lowercase; regex validate; create `signups` table on demand; unique insert with ON CONFLICT DO NOTHING; consent-gated new signups send deduplicated Meta Lead CAPI event
 POST_/api/auth/register=validated account creation; bcrypt cost 12; queues one-day verification link and returns a separate one-day signup-session handoff token
 POST_/api/auth/login=verified-account login; opaque 30-day HttpOnly Secure SameSite=Lax database session
