@@ -20,6 +20,10 @@ Validation: `npm run check`, `npm test`, and `node --env-file=../frontend-next/.
 
 Validation: admin syntax/unit suites, frontend production build, and browser fixture checks at 320px/390px for navigation, charts, search/paging, details, campaign forms, settings and Bucket. Fixture data is fictional and mutations are rejected. Live verification uses read-only dashboard views; installation on a physical phone remains a device check.
 
+## Blackley’s Bucket guest tickets
+
+Use **Bucket → Add a guest-ticket entry** before doors open. The buyer must request entry from their original booking email, verify an UPFORIT account with that email, provide their booking reference and DJ name, confirm they will be at doors with their USB, and understand a slot is not guaranteed. The server matches the paid NYE guest order and verified account, checks current admission eligibility, excludes live tests, and prevents repeat use of an account or booking. The draw rechecks ticket eligibility. The action only adds a draw entry and staff audit; it does not transfer an order, charge anything, or affect guest ticket access.
+
 ## Ticket scanner
 
 The phone web app is **UpForIt SCANNER**, installed from `/scan` using Add to Home Screen. Its dedicated manifest and 180/192/512px icons open the camera-first interface in standalone mode. A confirmed admission shows an animated green tick over a dark full-screen overlay for two seconds, then resumes scanning with the camera stream retained. The most recent ticket number stays below the camera. A QR continuously held in view is suppressed until removed. Errors show a red cross and require acknowledgement; uncertain outcomes remain paused until an idempotent retry confirms the result. Future-event rehearsals show a yellow tick and explicitly say “Not admitted”. Manual entry is collapsed, and device management is under the three-dot settings menu. Camera access resumes on foreground return where permitted, with a Start camera fallback. Admission still requires an online server response; no ticket or API responses are cached offline.

@@ -36,6 +36,7 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
   const resultRef = useRef<HTMLDivElement>(null);
   const eligible = state === "eligible";
   const showForm = eligible || state === "no-ticket";
+  const guestTicketHelp = <p className="bucket-small">Already bought as a guest? <a href="mailto:info@upforitevents.co.uk?subject=Blackley%27s%20Bucket%20guest%20ticket">Contact us</a> from your booking email before doors open with your booking reference and DJ name. Verify an UPFORIT account with that same email. No need to buy again.</p>;
   const entered = state === "entered";
   const cta = state === "upcoming" ? "ENTRIES OPENING SOON" : state === "closed" ? "ENTRIES CLOSED" : state === "unavailable" ? "CHECK ENTRY STATUS" : state === "verify-email" ? "VERIFY YOUR EMAIL" : state === "ticket-inactive" ? "CHECK YOUR TICKET" : state === "signed-out" ? "SIGN IN TO ENTER" : entered ? "YOU’RE ENTERED" : "ENTER THE BUCKET";
 
@@ -105,7 +106,10 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
             <ul className="bucket-stats" aria-label="Draw details"><li><strong>8</strong> DJs</li><li><strong>15</strong> MINUTES</li><li><strong>LIVE</strong> DRAW</li></ul>
             <a className="industrial-button bucket-button bucket-hero-button" href={state === "signed-out" ? `/account/login?next=${encodeURIComponent(BUCKET_PATH)}` : "#bucket-entry"}>{cta}</a>
             {state === "signed-out" && (
-              <Link className="bucket-hero-ticket-link" href="/events/nye-2026#tickets">Buy an NYE ticket</Link>
+              <div>
+                <Link className="bucket-hero-ticket-link" href="/events/nye-2026#tickets">Buy an NYE ticket</Link>
+                <p className="bucket-small">Entering the draw? Sign in or create an account before buying your ticket.</p>
+              </div>
             )}
           </div>
         </div>
@@ -138,9 +142,10 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
               {error && <p id="bucket-error" className="bucket-error" role="alert">{error}</p>}
               <button className="industrial-button bucket-button" type="submit" formNoValidate={state === "no-ticket"} disabled={busy}>{busy ? "SAVING YOUR ENTRY…" : "ENTER THE BUCKET"}</button>
             </form>
+            {state === "no-ticket" && guestTicketHelp}
             {state === "no-ticket" && ticketPrompt && <div className="bucket-ticket-prompt bucket-gated" role="region" aria-labelledby="bucket-ticket-prompt-title" tabIndex={-1} ref={ticketPromptRef}>
               <h3 id="bucket-ticket-prompt-title">GET YOUR TICKET.</h3>
-              <p>You need an NYE ticket to enter Blackley’s Bucket. Buy your ticket, then come back to submit your entry.</p>
+              <p>You need an NYE ticket to enter Blackley’s Bucket. Buy while signed in, then come back to submit your entry. Already bought as a guest? Use the help link above.</p>
               <Link className="industrial-button bucket-button" href="/events/nye-2026#tickets">BUY A TICKET</Link>
             </div>}
           </> : entered ? <div className="bucket-success" role="status" tabIndex={-1} ref={resultRef}>
@@ -156,6 +161,7 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
           </div> : <div className="bucket-gated">
             <h3>{state === "signed-out" ? "GOT YOUR TICKET?" : "GET YOUR TICKET."}</h3>
             <p>{state === "signed-out" ? "Sign in to check your ticket and enter the bucket." : "An NYE ticket gets you through the door — and into the draw."}</p>
+            {state === "signed-out" && guestTicketHelp}
             <Link className="industrial-button bucket-button" href={state === "signed-out" ? `/account/login?next=${encodeURIComponent(BUCKET_PATH)}` : "/events/nye-2026#tickets"}>{state === "signed-out" ? "SIGN IN" : "GET A TICKET"}</Link>
           </div>}
         </div>

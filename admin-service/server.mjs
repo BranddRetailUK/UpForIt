@@ -3,7 +3,7 @@ import {pushConfiguration,savePushSubscription,pushDeviceStatus,removePushSubscr
 import {accountList,accountDetail} from './accounts.mjs';
 import {liveTestData,createLiveTest,operateLiveTest} from './live-ticket-test.mjs';
 import {reconcileCheckout} from './checkout-recovery.mjs';
-import {adminBucketData,administerBucket} from './bucket.mjs';
+import {adminBucketData,administerBucket,admitGuestBucketEntry} from './bucket.mjs';
 import {scannerCookie,scannerPrincipal,checkIn,activateScanner,scannerDevices,enrolScanner,revokeScanner} from './scanner.mjs';
 import {ingestTicketEmailEvents} from './ticket-email-events.mjs';
 import {createServer} from 'node:http';
@@ -128,6 +128,10 @@ const server=createServer(async(req,res)=>{
   if(p==='/api/bucket'&&req.method==='POST'){
    if(!await rate('bucket:'+user.id,120))throw httpError(429,'Too many draw updates. Please wait.');
    const b=await body(req);
+   if(b.action==='add-guest'){
+    await admitGuestBucketEntry(db,user.id,b);
+    return json(res,200,await adminBucketData(db));
+   }
    if(!['draw','played','skipped'].includes(b.action)||(b.action!=='draw'&&typeof b.entryId!=='string'))throw httpError(400,'Choose a valid draw action.');
    await administerBucket(db,user.id,b.action,b.entryId);
    return json(res,200,await adminBucketData(db));

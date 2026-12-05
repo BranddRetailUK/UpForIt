@@ -30,7 +30,12 @@ describe("retired NYE mix competition", () => {
   it("offers logged-out Bucket visitors a direct ticket link without removing login", () => {
     const page = readFileSync(fromFrontend("app/events/nye-2026/blackleys-bucket/BucketPage.tsx"), "utf8");
     expect(page).toMatch(/state === "signed-out" \? `\/account\/login\?next=/);
-    expect(page).toMatch(/state === "signed-out" && \(\s*<Link[^>]+href="\/events\/nye-2026#tickets">Buy an NYE ticket<\/Link>/);
-    expect(readFileSync(fromFrontend("components/TicketSelector.tsx"), "utf8")).toContain('id="tickets"');
+    expect(page).toMatch(/state === "signed-out" && \(\s*<div>\s*<Link[^>]+href="\/events\/nye-2026#tickets">Buy an NYE ticket<\/Link>/);
+    const selector = readFileSync(fromFrontend("components/TicketSelector.tsx"), "utf8");
+    expect(selector).toContain('id="tickets"');
+    expect(selector).toContain('Sign in or create an account before buying your ticket.');
+    expect(selector).toContain('Checkout as guest');
+    expect(page).toContain('Sign in or create an account before buying your ticket.');
+    expect(page).toContain('No need to buy again.');
   });
 });

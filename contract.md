@@ -107,7 +107,7 @@ global_cart=CartProvider mounted for every route; drawer and header count availa
 
 [public_routes]
 /music/competition=permanently redirects old shared links to /events/nye-2026/blackleys-bucket; no public mix contest page, promotions or navigation links remain
-/events/nye-2026/blackleys-bucket=signed-out hero links directly to the NYE ticket selector and to sign-in for existing ticket holders; draw and eligibility rules are unchanged
+/events/nye-2026/blackleys-bucket=signed-out hero and ticket selector tell Bucket entrants to sign in before paying; guest admission remains unchanged. Guests with an existing paid booking can request a staff-verified entry using the booking reference and a verified account with the matching guest email, before doors open
 /=home hero, round logo, event/merch CTAs, featured event, ticket-holder 20% merch promo immediately above featured merch, email signup; legacy House Rules markup is hidden at every breakpoint
 /events=Summer Roundup card followed by the ticket-holder 20% merch promo; 26 September 2026; noon-11PM; McCarthys Sports Bar; links to native ticket sales
 /events/summer-roundup-2026=database-backed event detail and dedicated native ticket selector; multiple tickets go directly to ticket Stripe Checkout and never enter the merch cart; no booking fee

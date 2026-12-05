@@ -220,6 +220,7 @@ export default function TicketSelector({
         <Link className="industrial-button" href={`/account/signup?next=${encodeURIComponent(`/events/${eventSlug}#tickets`)}`}>SIGN UP</Link>
         <p>Already have an account? <Link href={`/account/login?next=${encodeURIComponent(`/events/${eventSlug}#tickets`)}`}>Sign in</Link></p>
         {!preview && <>
+          {eventSlug === 'nye-2026' && <p><strong>Entering Blackley’s Bucket?</strong> Sign in or create an account before buying your ticket. Guest checkout is still available for admission.</p>}
           <button className="ticket-guest-toggle" type="button" aria-expanded={showGuest} aria-controls={`guest-${eventId}`} onClick={() => setShowGuest(value => !value)}>Checkout as guest</button>
           {showGuest && <form id={`guest-${eventId}`} className="ticket-guest-form" onSubmit={event => {event.preventDefault();void checkout(true);}}>
             <label htmlFor={`guest-name-${eventId}`}>Full name</label>

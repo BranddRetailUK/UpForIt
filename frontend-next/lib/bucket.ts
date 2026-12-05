@@ -29,10 +29,16 @@ export async function bucketStatus(user: AuthUser | null, db: DB = getPool()): P
   if (!event || event.status !== 'published') return { state: 'closed' };
   if (!user) return { state: event.entry_open ? 'signed-out' : 'closed' };
   if (!user.emailVerified) return { state: event.entry_open ? 'verify-email' : 'closed' };
-  const entry = (await db.query<{ dj_name: string; status: NonNullable<BucketStatus['entryStatus']> }>(
-    'SELECT dj_name,status FROM bucket_entries WHERE event_id=$1 AND user_id=$2', [event.id,user.id])).rows[0];
+  const entry = (await db.query<{ dj_name: string; ticket_id: string; status: NonNullable<BucketStatus['entryStatus']> }>(
+    'SELECT dj_name,status,ticket_id FROM bucket_entries WHERE event_id=$1 AND user_id=$2', [event.id,user.id])).rows[0];
   const ticket = await entitlement(db,user.id,event.id);
-  if (entry) return { state: ticket ? 'entered' : 'ticket-inactive', djName:entry.dj_name, entryStatus:entry.status };
+  if (entry) {
+    const guestTicket = !ticket && (await db.query(`SELECT 1 FROM tickets t JOIN ticket_orders o ON o.id=t.order_id
+      WHERE t.id=$1 AND t.event_id=$2 AND t.event_id=o.event_id AND t.user_id IS NULL AND o.user_id IS NULL
+        AND t.status IN ('valid','checked_in') AND o.status IN ('paid','refund_review') AND NOT o.admissions_hold
+        AND lower(trim(o.guest_email))=lower(trim($3))`,[entry.ticket_id,event.id,user.email])).rowCount;
+    return {state:ticket || guestTicket ? 'entered' : 'ticket-inactive',djName:entry.dj_name,entryStatus:entry.status};
+  }
   if (!event.entry_open) return { state:'closed' };
   return { state: ticket ? 'eligible' : 'no-ticket' };
 }
