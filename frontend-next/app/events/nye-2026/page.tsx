@@ -4,12 +4,17 @@ import NyeTickets from "../../../components/NyeTickets";
 import { publicTicketSalesOpen } from "../../../lib/event-visibility";
 import type { Metadata } from "next";
 import EventUpdatesBanner from "../../../components/EventUpdatesBanner";
-import { CLOUDINARY_ASSETS, cloudinaryUrl } from "../../../lib/cloudinary";
 import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
 
-const description = "2 rooms of underground sounds with Blackley at midnight. UPFORIT NYE 2026, 31 December at McCarthys Sports Bar, Bletchley. Doors 5pm. Tickets £10; four for £30.";
+const description = "Two rooms of underground sounds, Blackley’s Bucket from 5pm and Blackley at midnight. 31 December 2026, 5pm–2am at McCarthys Sports Bar, Bletchley.";
+const shareImage = {
+  url: "/brand/nye-2026/event-share.jpg",
+  width: 1200,
+  height: 630,
+  alt: "UPFORIT NYE 2026 with Blackley at McCarthys Sports Bar, Bletchley. 31 December, 5pm–2am."
+};
 
 function ArtistList({ names, compact = false }: { names: string[]; compact?: boolean }) {
   return <ul className={`${styles.artists}${compact ? ` ${styles.mcs}` : ""}`}>{names.map(name => <li key={name}>{name}</li>)}</ul>;
@@ -23,9 +28,9 @@ export const metadata: Metadata = {
     title: "UPFORIT presents NYE 2026",
     description,
     url: "/events/nye-2026",
-    images: [{ url: cloudinaryUrl(CLOUDINARY_ASSETS.nye2026Teaser, { width: 1500 }), width: 1500, height: 1500, alt: "UPFORIT NYE 2026 teaser" }]
+    images: [shareImage]
   },
-  twitter: { card: "summary_large_image", title: "UPFORIT presents NYE 2026", description, images: [cloudinaryUrl(CLOUDINARY_ASSETS.nye2026Teaser, { width: 1500 })] }
+  twitter: { card: "summary_large_image", title: "UPFORIT presents NYE 2026", description, images: [shareImage] }
 };
 
 export default async function NyeEventPage({ searchParams }: { searchParams: Promise<{ preview?: string }> }) {
