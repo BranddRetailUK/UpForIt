@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "UPFORIT presents NYE 2026",
     description,
+    type: "website",
     url: "/events/nye-2026",
     images: [shareImage]
   },
