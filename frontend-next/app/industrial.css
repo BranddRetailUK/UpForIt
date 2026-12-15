@@ -979,4 +979,5 @@ body :is(.cookie-banner, .signup-modal, .discover-card, .past-event, .account-pa
 @media (max-height: 740px) {
   .cookie-banner.cookie-banner--initial { position: relative; inset: auto; margin: 10px auto; }
 }
-.nye-event__tickets .nye-entry-rules { font-size: 14px; color: #f3f2ec; margin: 0 0 14px; line-height: 1.4; font-weight: 700; text-align: center; text-wrap: balance; }
+.nye-event__tickets .nye-entry-rules { font-size: 14px; color: #f3f2ec; margin: 14px 0 0; line-height: 1.4; font-weight: 700; text-align: center; text-wrap: balance; }
+.nye-event__tickets .nye-entry-rules + .ticket-selector__support { margin-top: 8px; }
