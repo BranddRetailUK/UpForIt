@@ -56,6 +56,9 @@ export default function TicketSelector({
   const free = prices.reduce((sum, price) => sum + price.freeQuantity, 0);
   const savings = prices.reduce((sum, price) => sum + price.discountMinor, 0);
   const paid = count - free;
+  const firstTicket = nye && !preview && count === 0
+    ? activeTiers.find(tier => tier.status === "on_sale" && Math.min(tier.maxPerOrder, tier.remaining ?? Infinity) > 0)
+    : undefined;
   const ticketCount = `${count} ticket${count === 1 ? "" : "s"}`;
   const guestNameRef = useRef<HTMLInputElement>(null);
   const total = prices.reduce((sum, price) => sum + price.totalMinor, 0);
@@ -250,12 +253,19 @@ export default function TicketSelector({
       {finishedOrder && signedIn ? <p><Link href={`/account/orders/${finishedOrder}`}>View previous order</Link>. Choose “Start a new purchase” only if you want another order.</p> : null}
       {pendingGuestOrder && <div className="ticket-guest-recovery"><button className="ticket-guest-continue" type="button" disabled={busy} onClick={() => recoverGuest("resume")}>Resume previous checkout</button><button className="ticket-guest-toggle" type="button" disabled={busy} onClick={() => recoverGuest("cancel")}>Cancel previous unpaid checkout</button></div>}
       {verificationRequired ? <button disabled={busy} onClick={async()=>{setBusy(true);try{const response=await fetch('/api/auth/resend-verification',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({next:`/events/${eventSlug}#tickets`})});const result=await response.json();setError(response.ok?'Verification email queued. Check your inbox.':result.error);}finally{setBusy(false);}}}>Resend verification email</button> : null}
-      {!showAccountPrompt && <div className="ticket-selector__action">
-        <button className="pop-button pop-button--yellow" type="button" disabled={busy || total === 0} onClick={() => checkout()}>
-          {preview && process.env.NODE_ENV === "development" ? "Buy tickets (preview)" : preview && eventSlug === "nye-2026" ? <TicketLaunchCountdown /> : preview ? "Checkout opens when tickets go live" : busy ? "Opening checkout…" : finishedOrder ? "Start a new purchase" : nye ? `Continue with ${ticketCount} · £${total / 100}` : "Buy tickets"}
+      {(!showAccountPrompt || firstTicket) && <div className="ticket-selector__action">
+        <button className="pop-button pop-button--yellow" type="button" disabled={busy || (total === 0 && !firstTicket)}
+          onClick={() => {
+            if (firstTicket) {
+              setQuantities(current => ({ ...current, [firstTicket.id]: 1 }));
+              return;
+            }
+            void checkout();
+          }}>
+          {firstTicket ? "Add your first ticket" : preview && process.env.NODE_ENV === "development" ? "Buy tickets (preview)" : preview && eventSlug === "nye-2026" ? <TicketLaunchCountdown /> : preview ? "Checkout opens when tickets go live" : busy ? "Opening checkout…" : finishedOrder ? "Start a new purchase" : nye ? `Continue with ${ticketCount} · £${total / 100}` : "Buy tickets"}
         </button>
       </div>}
-      {showAccountPrompt && <div className="ticket-account-prompt" ref={accountPromptRef} tabIndex={-1} role="region" aria-labelledby="ticket-account-title">
+      {showAccountPrompt && !firstTicket && <div className="ticket-account-prompt" ref={accountPromptRef} tabIndex={-1} role="region" aria-labelledby="ticket-account-title">
         <h3 id="ticket-account-title">{preview ? "Create your account" : "Choose how to check out"}</h3>
         {preview && <p>Sign up now so you’re ready when tickets go live.</p>}
         {!preview && <>
