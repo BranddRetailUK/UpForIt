@@ -40,6 +40,12 @@ export default async function NyeEventPage({ searchParams }: { searchParams: Pro
   return (
     <div className={`nye-event ${styles.event}`}>
       {preview ? <div className="nye-preview-note">LOCAL PREVIEW · Checkout disabled</div> : null}
+      {(salesOpen || preview) && (
+        <div className={styles.mobileTicketBar}>
+          <p>£10 each <span aria-hidden="true">·</span> 4 for £30</p>
+          <a href="#tickets">Get tickets</a>
+        </div>
+      )}
       <NyeBlackleyBanner titleId="nye-title" headingLevel="h1" priority showVenue={false} />
       <section className={`section-wrap nye-event__tickets ${styles.tickets}`} aria-label="NYE tickets">
         <div className={`nye-ticket-intro ${styles.intro}`}>
