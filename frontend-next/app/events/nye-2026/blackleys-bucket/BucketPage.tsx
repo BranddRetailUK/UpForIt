@@ -104,11 +104,21 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
             </h1>
             <p className="bucket-tagline">YOUR CHANCE TO PLAY AT NYE <em>2026</em></p>
             <ul className="bucket-stats" aria-label="Draw details"><li><strong>8</strong> DJs</li><li><strong>15</strong> MINUTES</li><li><strong>LIVE</strong> DRAW</li></ul>
+            {!entered && state !== "closed" && state !== "unavailable" && state !== "upcoming" && (
+              <div className="bucket-steps">
+                <strong>Enter before 5pm on 31 December</strong>
+                <p>Verify your account, buy your ticket while signed in, then enter your DJ name.</p>
+              </div>
+            )}
             <a className="industrial-button bucket-button bucket-hero-button" href={state === "signed-out" ? `/account/login?next=${encodeURIComponent(BUCKET_PATH)}` : "#bucket-entry"}>{cta}</a>
             {state === "signed-out" && (
               <div>
                 <Link className="bucket-hero-ticket-link" href="/events/nye-2026#tickets">Buy an NYE ticket</Link>
-                <p className="bucket-small">Entering the draw? Sign in or create an account before buying your ticket.</p>
+                <details className="bucket-help">
+                  <summary>Guest or group ticket? Get help</summary>
+                  {guestTicketHelp}
+                  <p>Did a friend buy your ticket? <a href="mailto:info@upforitevents.co.uk?subject=Bucket%20group%20ticket">Email us before doors</a> with the booking reference and your DJ name.</p>
+                </details>
               </div>
             )}
           </div>
@@ -121,7 +131,7 @@ export default function BucketPage({initial,preview=false,account}:{initial:Buck
         <div className="bucket-entry-copy">
           <h2 id="bucket-entry-title"><span className="bucket-your-name">YOUR NAME<em>.</em></span><br /><em>IN THE BUCKET<span className="bucket-white-stop">.</span></em></h2>
           <p className="bucket-entry-intro">Start your New Year’s Eve behind the decks. Blackley’s picking eight DJs at random to play a 15-minute set during the opening two hours.</p>
-          <div className="bucket-arrival"><div><h3>BE THERE AT <span className="bucket-arrival-time">5PM</span>.</h3><p>Bring your USB. Be ready when called.</p><p>The draw runs from 5–7pm, so get down for doors and make sure you don’t miss your name being called.</p></div></div>
+          <div className="bucket-arrival"><div><h3>BE THERE AT <span className="bucket-arrival-time">5PM</span>.</h3><p>Bring your USB and ID. You must be 18 or over. Be ready when called.</p><p>The draw runs from 5–7pm, so get down for doors and make sure you don’t miss your name being called.</p></div></div>
         </div>
         <div className="bucket-form-panel">
           {!showForm && error && <p className="bucket-error" role="alert">{error}</p>}

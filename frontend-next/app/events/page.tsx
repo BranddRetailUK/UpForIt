@@ -1,3 +1,4 @@
+import NyeActions from "../../components/NyeActions";
 import { PAST_EVENTS } from "../../lib/past-events";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,6 +7,8 @@ import PastEventCard from "../../components/PastEventCard";
 import CloudinaryImage from "../../components/CloudinaryImage";
 import { CLOUDINARY_ASSETS } from "../../lib/cloudinary";
 export const metadata: Metadata = { title: "Events", description: "Explore upcoming UPFORIT events, including NYE 2026 in Bletchley, and our past event archive.", alternates: { canonical: "/events" } };
+export const dynamic = "force-dynamic";
+
 export default function EventsPage() {
  return (
   <div className="section-wrap bass-events">
@@ -17,9 +20,8 @@ export default function EventsPage() {
       <CloudinaryImage className="nye-hero__brand" asset={CLOUDINARY_ASSETS.nye2026Logo} alt="UPFORIT" sizes="(max-width: 700px) 75vw, 360px" maxWidth={1080} />
       <p className="nye-hero__eyebrow">Presents</p>
       <h3 id="nye-list-title" className="nye-hero__title"><CloudinaryImage asset={CLOUDINARY_ASSETS.nye2026Title} alt="NYE 2026" sizes="(max-width: 700px) 80vw, 500px" /></h3>
-      <p className="nye-hero__date"><time dateTime="2026-12-31">31 December 2026</time><span aria-hidden="true"> / </span><span>Doors open 5pm</span></p>
-      <p className="nye-hero__venue">McCarthys Sports Bar <span>Bletchley</span></p>
-      <div className="industrial-actions nye-hero__actions"><Link className="industrial-button" href="/events/nye-2026">Check the event</Link></div>
+      <p className="nye-facts">Blackley at midnight<br />31 Dec 2026 · 5pm–2am<br />McCarthys Sports Bar, Bletchley</p>
+      <NyeActions />
      </div>
      <Link className="nye-list-banner__art" href="/events/nye-2026" aria-label="View NYE 2026 event"><Image src="/brand/nye-2026/pre-flyer.png" alt="UPFORIT NYE 2026 featuring Blackley — 31 December, doors open 5pm, McCarthys Sports Bar, Bletchley" width={1122} height={1402} sizes="(max-width: 700px) 80vw, 420px" priority /></Link>
     </article>

@@ -158,9 +158,8 @@ export function MetaTrackingProvider({
 
   return (
     <MetaTrackingContext.Provider value={value}>
-      {children}
       {showBanner ? (
-        <section className="cookie-banner" role="dialog" aria-modal="false" aria-labelledby="cookie-banner-title">
+        <section className={settingsOpen ? "cookie-banner" : "cookie-banner cookie-banner--initial"} role="dialog" aria-modal="false" aria-labelledby="cookie-banner-title">
           <div>
 
             <h2 id="cookie-banner-title">Allow cookies?</h2>
@@ -178,6 +177,7 @@ export function MetaTrackingProvider({
           </div>
         </section>
       ) : null}
+      {children}
     </MetaTrackingContext.Provider>
   );
 }

@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import CloudinaryImage from "./CloudinaryImage";
 import NyeCountdown from "./NyeCountdown";
 import { CLOUDINARY_ASSETS } from "../lib/cloudinary";
@@ -10,7 +9,7 @@ type NyeBlackleyBannerProps = {
   priority?: boolean;
   showStrip?: boolean;
   showTicketLink?: boolean;
-  showVenue?: boolean;
+
 };
 
 export default function NyeBlackleyBanner({
@@ -18,8 +17,8 @@ export default function NyeBlackleyBanner({
   headingLevel: Heading = "h2",
   priority = false,
   showStrip = true,
-  showTicketLink = false,
-  showVenue = true
+  showTicketLink = false
+
 }: NyeBlackleyBannerProps) {
   return (
     <>
@@ -34,13 +33,9 @@ export default function NyeBlackleyBanner({
             </Heading>
             <Image className="nye-event__artist-logo" src="/brand/nye-2026/blackley-logo.png" alt="Blackley" width={2835} height={587} sizes={showTicketLink ? "(max-width: 800px) 90vw, 560px" : "(max-width: 800px) 70vw, 360px"} />
             <NyeCountdown />
-            {showVenue && <p className="nye-hero__venue">McCarthys Sports Bar <span>Bletchley</span></p>}
-            {showTicketLink && <div className="industrial-actions nye-hero__actions">
-              <Link className="industrial-button" href="/events/nye-2026">BUY TICKETS</Link>
-            </div>}
-
+            <p className="nye-facts">31 Dec 2026 · 5pm–2am<br />McCarthys Sports Bar, Bletchley</p>
+            {showTicketLink && <a className="industrial-button nye-desktop-ticket" href="#tickets">Get tickets · £10 each</a>}
           </div>
-
         </div>
       </section>
       {showStrip && <div className="nye-event__strip" aria-hidden="true"><span>31.12.26</span><span>BLETCHLEY</span><span>UPFORIT NYE</span><span>31.12.26</span></div>}

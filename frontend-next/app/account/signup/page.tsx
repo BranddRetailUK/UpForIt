@@ -12,7 +12,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       <section className="account-panel account-panel--centered-heading account-panel--signup">
 
         <h1>Create account</h1>
-        <p className="account-signup-intro">Set up your account before buying tickets.</p>
+        <p className="account-signup-intro">Keep your tickets and orders in one place.</p>
         <AuthForm mode="signup" nextPath={nextPath} />
       </section>
     </div>

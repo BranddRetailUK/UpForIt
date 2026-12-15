@@ -10,17 +10,6 @@
   line-height: .95;
 }
 
-.presenter {
-  display: block;
-  margin-bottom: 2px;
-  color: #fff;
-  font-family: var(--font-body), sans-serif;
-  font-size: clamp(18px, 2vw, 24px);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0;
-}
-
 .intro > .summary {
   max-width: 460px;
   margin: 0 0 28px;
@@ -183,4 +172,15 @@
   .artists.mcs { font-size: 17px; }
   .headliner span { display: block; margin: 0; line-height: 1.4; }
   .more { text-align: center; }
+}
+
+.intro, .lineup { scroll-margin-top: 110px; }
+.directions, .guide a { color: var(--yellow); text-decoration: underline; text-underline-offset: 4px; }
+.directions { display: inline-flex; align-items: center; min-height: 44px; margin: 6px 14px 0 0; font-weight: 700; }
+.guide { max-width: 65ch; margin: 0 auto 24px 0; line-height: 1.55; }
+.facebook, .mobileTicketBar a { border-radius: var(--control-radius); }
+.facebook + .facebook { background: transparent; color: white; border-color: #777; margin-inline-start: 12px; }
+.facebook + .facebook:hover { color: var(--yellow); border-color: var(--yellow); }
+@media (max-width: 520px) {
+  .facebook, .facebook + .facebook { width: 100%; margin: 14px 0 0; }
 }

@@ -535,7 +535,7 @@ button,.btn,.pop-button,.industrial-button,.industrial-link,.past-event__link,.c
 .nye-ticket-summary { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-top: 18px; }
 .nye-ticket-summary strong { color: #ecfa16; }
 .nye-event__tickets .ticket-selector__total { border: 0; padding: 20px 0; margin: 0; }
-.nye-event__tickets .ticket-selector__action .pop-button { width: 100%; background: #ecfa16; color: #111; border-radius: 0; box-shadow: none; transform: none; font-size: 14px; }
+.nye-event__tickets .ticket-selector__action .pop-button { width: 100%; background: #ecfa16; color: #111; border-radius: var(--control-radius); box-shadow: none; transform: none; font-size: 14px; }
 .nye-event__tickets .ticket-selector__action button:disabled { opacity: 1; cursor: not-allowed; }
 .nye-ticket-terms, .nye-event__tickets .ticket-selector__support { font-size: 12px; line-height: 1.6; color: #fff; font-weight: 700; margin: 16px 0 0; }
 .nye-event__tickets .ticket-selector__support a { color: var(--yellow); }
@@ -851,3 +851,86 @@ button,.btn,.pop-button,.industrial-button,.industrial-link,.past-event__link,.c
   .account-card > .account-text-link { text-align:center; }
   .account-card > .account-text-link { display:block; }
 }
+
+/* Storefront controls keep the high contrast and hard shadows of the flyers. */
+:root { --control-radius: 4px; --panel-radius: 6px; }
+body :is(.site-header, .site-footer, .site-main, .cart-drawer, .cookie-banner)
+  :is(button:not([role="radio"]), .industrial-button, .pop-button, .btn, .header-profile, .past-event__link,
+      input:not([type="radio"],[type="checkbox"],[type="range"],[type="color"]), select, textarea) {
+  border-radius: var(--control-radius);
+}
+body :is(.cookie-banner, .signup-modal, .discover-card, .past-event, .account-panel, .auth-panel, .product-card,
+  .cart-panel, .checkout-panel, .bucket-form-panel, .bucket-arrival, .bucket-recording, .home-bucket, .ticket-account-prompt, .nye-ticket-offer,
+  .nye-event__tickets .ticket-selector, .nye-list-banner, .nye-list-banner__art img) {
+  border-radius: var(--panel-radius);
+}
+.site-header .header-cart span { border-radius: 2px; }
+@media (max-width: 480px) {
+  .site-header .site-header__inner { grid-template-columns: 44px 1fr auto; gap: 8px; }
+  .site-header .header-cart { min-height: 44px; gap: 5px; letter-spacing: 0; font-size: 10px; }
+}
+@media (min-width: 801px) and (min-height: 741px) {
+  .cookie-banner--initial { width: min(460px, 44vw); left: auto; }
+}
+.nye-hero .nye-facts { color: #fff; font: 700 clamp(16px, 1.4vw, 20px)/1.4 var(--font-body), sans-serif; margin: 12px 0 0; }
+.nye-timer-label { display: block; color: var(--yellow); text-transform: uppercase; font-size: 12px; font-weight: 700; letter-spacing: .13em; margin: 14px 0 6px; }
+.nye-hero .nye-countdown { margin: 0 auto 14px; }
+.nye-hero .nye-desktop-ticket { margin-top: 18px; font-size: 16px; text-shadow: none; }
+.nye-hero .nye-hero__actions .industrial-button { font-size: clamp(14px, 1.3vw, 18px); justify-content: center; }
+.nye-hero .nye-hero__actions .industrial-link { min-height: 44px; display: inline-flex; align-items: center; }
+.nye-event .nye-ticket-offer { padding: 16px 8px; margin: 0; }
+.nye-event .nye-ticket-offer strong { font-size: clamp(21px, 2.2vw, 32px); }
+.nye-event__tickets .ticket-tier { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.nye-event__tickets .ticket-tier__quantity { grid-column: 1; justify-self: start; }
+.nye-event__tickets .ticket-tier__quantity button { min-width: 44px; min-height: 44px; }
+.nye-event__tickets .ticket-tier__price { justify-self: end; }
+.nye-group, .ticket-auth-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  min-height: 44px;
+  background: #202020;
+  border: 1px solid #777;
+  border-radius: var(--control-radius);
+  color: white;
+  font: 700 14px/1.3 var(--font-body), sans-serif;
+  text-align: center;
+}
+.nye-group { color: var(--yellow); border-color: var(--yellow); cursor: pointer; }
+.nye-group:hover, .ticket-auth-links a:hover { background: white; color: #111; }
+.nye-event__tickets .ticket-selector__total { display: flex; flex-direction: row; justify-content: space-between; padding: 16px 0; }
+.nye-event__tickets .nye-saving { color: var(--yellow); margin: -5px 0 16px; text-align: center; font-size: 15px; font-weight: 700; }
+.ticket-auth-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ticket-auth-links a { flex: 1 1 auto; }
+.ticket-account-prompt { margin-top: 4px; padding: 16px; }
+.ticket-account-prompt h3 { font-size: 20px; margin: 0 0 16px; }
+.ticket-account-prompt p:last-child { margin-bottom: 0; }
+.ticket-account-prompt .ticket-guest-continue { background: var(--yellow); color: #111; border: 0; font-size: 14px; }
+.ticket-account-prompt .ticket-guest-continue:hover { background: white; }
+.ticket-account-prompt .guest-choice[aria-expanded="true"] { background: transparent; color: white; text-decoration: underline; min-height: 44px; }
+.ticket-account-prompt .ticket-guest-form { margin-top: 0; }
+.nye-event__tickets .ticket-selector__action button:disabled { opacity: .55; }
+@media (max-width: 1000px) {
+  .nye-event__tickets .ticket-tier__quantity, .nye-event__tickets .nye-group { grid-column: 1 / -1; justify-self: center; }
+}
+@media (max-width: 800px) {
+  .nye-hero .nye-desktop-ticket { display: none; }
+  .nye-event__tickets .ticket-selector { padding: 16px; }
+  .nye-event__tickets .ticket-tier { gap: 10px; padding-block: 14px; }
+  .nye-event__tickets .ticket-tier__quantity { margin: 0; }
+  .nye-event__tickets .ticket-selector__total { font-size: 18px; }
+  .nye-event__tickets .ticket-selector__action .pop-button { font-size: 14px; padding-inline: 8px; }
+  .ticket-account-prompt { padding: 12px; }
+}
+@media (max-width: 380px) {
+  .site-header .brand-link { width: 90px; }
+  .site-header .header-cart { font-size: 9px; letter-spacing: 0; gap: 4px; }
+  .nye-event__tickets .ticket-tier__name { font-size: 14px; }
+  .nye-event__tickets .ticket-tier__price { font-size: 17px; }
+}
+/* Keep first-visit consent in the page flow on short screens. Settings still open in place. */
+@media (max-height: 740px) {
+  .cookie-banner.cookie-banner--initial { position: relative; inset: auto; margin: 10px auto; }
+}
+.nye-event__tickets .nye-entry-rules { font-size: 14px; color: #f3f2ec; margin: 0 0 14px; line-height: 1.4; font-weight: 700; text-align: center; text-wrap: balance; }

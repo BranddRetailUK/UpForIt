@@ -23,14 +23,17 @@ export default function NyeCountdown() {
   ];
 
   return (
-    <div className="nye-countdown" role="timer" aria-label="Countdown to midnight, 1 January 2027, UK time" aria-live="off">
-      {values.map((value, index) => (
-        <div className="nye-countdown__unit" key={index}>
-          {index > 0 && <span className="nye-countdown__dots" aria-hidden="true">:</span>}
-          <span className="nye-countdown__number">{value === null ? "--" : String(value).padStart(2, "0")}</span>
-          <span className="nye-countdown__label">{["Days", "Hours", "Mins", "Secs"][index]}</span>
-        </div>
-      ))}
-    </div>
+    <>
+      <span className="nye-timer-label">Until midnight</span>
+      <div className="nye-countdown" role="timer" aria-label="Countdown to midnight, 1 January 2027, UK time" aria-live="off">
+        {values.map((value, index) => (
+          <div className="nye-countdown__unit" key={index}>
+            {index > 0 && <span className="nye-countdown__dots" aria-hidden="true">:</span>}
+            <span className="nye-countdown__number">{value === null ? "--" : String(value).padStart(2, "0")}</span>
+            <span className="nye-countdown__label">{["Days", "Hours", "Mins", "Secs"][index]}</span>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

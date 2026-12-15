@@ -164,3 +164,16 @@
   text-underline-offset: 3px;
 }
 .bucket-hero-ticket-link:focus-visible { outline: 2px solid var(--bucket-acid); outline-offset: 2px; }
+
+.bucket-page .bucket-steps, .bucket-page .bucket-help {
+  max-width: 440px;
+  margin: 18px auto 0;
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: center;
+}
+.bucket-steps strong, .bucket-help a { color: var(--bucket-acid); }
+.bucket-page .bucket-steps p, .bucket-page .bucket-help p { font-size: 15px; margin: 6px auto; color: white; }
+.bucket-help summary { cursor: pointer; padding: 10px 0; }
+.bucket-page .bucket-hero-button { margin-top: 16px; }
+.bucket-page .bucket-help { margin-top: 0; }

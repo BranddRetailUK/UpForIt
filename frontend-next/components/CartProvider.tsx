@@ -275,7 +275,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         <div className="cart-drawer__head">
           <div>
 
-            <h2>Cart</h2>
+            <h2>Merch cart</h2>
           </div>
           <button type="button" className="cart-drawer__close" onClick={() => setDrawerOpen(false)} aria-label="Close cart">×</button>
         </div>

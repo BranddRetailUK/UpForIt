@@ -50,6 +50,12 @@ export default function TicketSelector({
   const [verificationRequired, setVerificationRequired] = useState(false);
   const activeTiers = tiers.filter((tier) => tier.active);
   const prices = activeTiers.map(tier => ticketPrice(eventSlug, tier.priceMinor, quantities[tier.id] ?? 0));
+  const nye = eventSlug === "nye-2026";
+  const count = prices.reduce((sum, price) => sum + price.quantity, 0);
+  const free = prices.reduce((sum, price) => sum + price.freeQuantity, 0);
+  const savings = prices.reduce((sum, price) => sum + price.discountMinor, 0);
+  const ticketCount = `${count} ticket${count === 1 ? "" : "s"}`;
+  const guestNameRef = useRef<HTMLInputElement>(null);
   const total = prices.reduce((sum, price) => sum + price.totalMinor, 0);
 
   useEffect(() => {
@@ -80,7 +86,10 @@ export default function TicketSelector({
   async function checkout(asGuest = false) {
     if (!signedIn && !asGuest) {
       setShowAccountPrompt(true);
-      requestAnimationFrame(() => accountPromptRef.current?.focus());
+      requestAnimationFrame(() => {
+        accountPromptRef.current?.focus({ preventScroll: true });
+        accountPromptRef.current?.scrollIntoView({ block: "center" });
+      });
       return;
     }
     if (preview) { setError("Ticket checkout is not open yet. Please check back when tickets go live."); return; }
@@ -157,7 +166,9 @@ export default function TicketSelector({
   return (
     <section className="ticket-selector" id="tickets" aria-label="Select tickets">
       {eventSlug !== "nye-2026" ? <h2>Tickets</h2> : null}
-      {eventSlug === "nye-2026" ? <div className="nye-ticket-offer"><strong>BUY 3 TICKETS.<br />GET THE 4TH FREE.</strong></div> : <TicketMerchPromoBanner compact />}
+      {nye ? (
+        <div className="nye-ticket-offer"><strong>£10 each{activeTiers.some(t => Math.min(t.maxPerOrder, t.remaining ?? Infinity) >= 4) && " · 4 for £30"}</strong></div>
+      ) : <TicketMerchPromoBanner compact />}
       <div className="ticket-tier-list">
         {tiers.map((tier) => {
           const maximum = Math.min(tier.maxPerOrder, tier.remaining ?? tier.maxPerOrder);
@@ -185,7 +196,7 @@ export default function TicketSelector({
                 >
                   −
                 </button>
-                <output aria-live="polite" aria-label={`${tier.name} ticket count`}>{quantity}</output>
+                <output aria-live={nye ? "off" : "polite"} aria-label={`${tier.name} ticket count`}>{quantity}</output>
                 <button
                   type="button"
                   aria-label={`Increase ${tier.name} quantity`}
@@ -199,38 +210,60 @@ export default function TicketSelector({
                 </button>
               </div>
             ) : null}
+            {nye && tier.active && maximum >= 4 && quantity < 4 && (
+              <button className="nye-group" type="button" disabled={busy}
+                onClick={() => setQuantities(current => ({ ...current, [tier.id]: 4 }))}>
+                {quantity === 3 ? "Add a fourth ticket free" : "Choose 4 for £30"}
+              </button>
+            )}
             {tier.status === "upcoming" ? <span className="ticket-tier__coming-soon">Coming soon</span> : null}
           </div>
           );
         })}
       </div>
-      <div className="ticket-selector__total"><span>Total</span><strong>£{(total / 100).toFixed(2)}</strong></div>
+      <div role="status" aria-atomic="true">
+        <div className="ticket-selector__total"><span>{nye ? ticketCount : "Total"}</span><strong>£{(total / 100).toFixed(2)}</strong></div>
+        {free > 0 && <p className="nye-saving">{count - free} paid + {free} free · You save £{savings / 100}</p>}
+      </div>
       {error ? <p className="form-message form-message--error" role="alert">{error}</p> : null}
       {finishedOrder && signedIn ? <p><Link href={`/account/orders/${finishedOrder}`}>View previous order</Link>. Choose “Start a new purchase” only if you want another order.</p> : null}
       {pendingGuestOrder && <div className="ticket-guest-recovery"><button className="ticket-guest-continue" type="button" disabled={busy} onClick={() => recoverGuest("resume")}>Resume previous checkout</button><button className="ticket-guest-toggle" type="button" disabled={busy} onClick={() => recoverGuest("cancel")}>Cancel previous unpaid checkout</button></div>}
       {verificationRequired ? <button disabled={busy} onClick={async()=>{setBusy(true);try{const response=await fetch('/api/auth/resend-verification',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({next:`/events/${eventSlug}#tickets`})});const result=await response.json();setError(response.ok?'Verification email queued. Check your inbox.':result.error);}finally{setBusy(false);}}}>Resend verification email</button> : null}
-      <div className="ticket-selector__action">
+      {nye && <p className="nye-entry-rules">18+ · ID required at the door · Last entry midnight</p>}
+      {!showAccountPrompt && <div className="ticket-selector__action">
         <button className="pop-button pop-button--yellow" type="button" disabled={busy || total === 0} onClick={() => checkout()}>
-          {preview && process.env.NODE_ENV === "development" ? "Buy tickets (preview)" : preview && eventSlug === "nye-2026" ? <TicketLaunchCountdown /> : preview ? "Checkout opens when tickets go live" : busy ? "Opening checkout…" : finishedOrder ? "Start a new purchase" : "Buy tickets"}
+          {preview && process.env.NODE_ENV === "development" ? "Buy tickets (preview)" : preview && eventSlug === "nye-2026" ? <TicketLaunchCountdown /> : preview ? "Checkout opens when tickets go live" : busy ? "Opening checkout…" : finishedOrder ? "Start a new purchase" : nye ? `Continue with ${ticketCount} · £${total / 100}` : "Buy tickets"}
         </button>
-      </div>
+      </div>}
       {showAccountPrompt && <div className="ticket-account-prompt" ref={accountPromptRef} tabIndex={-1} role="region" aria-labelledby="ticket-account-title">
-        <h3 id="ticket-account-title">CREATE YOUR ACCOUNT</h3>
-        <p>{preview ? "Sign up now so you’re ready when tickets go live." : "Create an account to buy tickets and keep them all in one place."}</p>
-        <Link className="industrial-button" href={`/account/signup?next=${encodeURIComponent(`/events/${eventSlug}#tickets`)}`}>SIGN UP</Link>
-        <p>Already have an account? <Link href={`/account/login?next=${encodeURIComponent(`/events/${eventSlug}#tickets`)}`}>Sign in</Link></p>
+        <h3 id="ticket-account-title">{preview ? "Create your account" : "Choose how to check out"}</h3>
+        {preview && <p>Sign up now so you’re ready when tickets go live.</p>}
         {!preview && <>
-          {eventSlug === 'nye-2026' && <p><strong>Entering Blackley’s Bucket?</strong> Sign in or create an account before buying your ticket. Guest checkout is still available for admission.</p>}
-          <button className="ticket-guest-toggle" type="button" aria-expanded={showGuest} aria-controls={`guest-${eventId}`} onClick={() => setShowGuest(value => !value)}>Checkout as guest</button>
+          <button className="ticket-guest-continue guest-choice" type="button" aria-expanded={showGuest}
+            disabled={busy} aria-controls={showGuest ? `guest-${eventId}` : undefined}
+            onClick={() => {
+              setShowGuest(!showGuest);
+              if (!showGuest) requestAnimationFrame(() => {
+                guestNameRef.current?.focus({ preventScroll: true });
+                guestNameRef.current?.scrollIntoView({ block: "center" });
+              });
+            }}>
+            {showGuest ? "Hide guest details" : "Continue as guest"}
+          </button>
           {showGuest && <form id={`guest-${eventId}`} className="ticket-guest-form" onSubmit={event => {event.preventDefault();void checkout(true);}}>
             <label htmlFor={`guest-name-${eventId}`}>Full name</label>
-            <input id={`guest-name-${eventId}`} name="name" autoComplete="name" required minLength={2} maxLength={80} value={guestName} onChange={event => setGuestName(event.target.value)} placeholder="Your full name" disabled={busy} />
+            <input ref={guestNameRef} id={`guest-name-${eventId}`} name="name" autoComplete="name" required minLength={2} maxLength={80} value={guestName} onChange={event => setGuestName(event.target.value)} placeholder="Your full name" disabled={busy} />
             <label htmlFor={`guest-email-${eventId}`}>Email address</label>
             <input id={`guest-email-${eventId}`} name="email" type="email" autoComplete="email" required maxLength={254} value={guestEmail} onChange={event => setGuestEmail(event.target.value)} placeholder="you@example.com" disabled={busy} />
             <p>We’ll send your tickets and booking confirmation here.</p>
-            <button className="ticket-guest-continue" type="submit" disabled={busy || total === 0}>{busy ? "Opening checkout…" : finishedOrder ? "Start a new guest purchase" : "Continue as guest"}</button>
+            <button className="ticket-guest-continue" type="submit" disabled={busy || total === 0}>{busy ? "Opening checkout…" : finishedOrder ? "Start a new guest purchase" : `Continue to payment · £${(total / 100).toFixed(2)}`}</button>
           </form>}
         </>}
+        <div className="ticket-auth-links">
+          <Link href={`/account/login?next=${encodeURIComponent(`/events/${eventSlug}#tickets`)}`}>Sign in</Link>
+          <Link href={`/account/signup?next=${encodeURIComponent(`/events/${eventSlug}#tickets`)}`}>Create account</Link>
+        </div>
+        {nye && !preview && <p><strong>Entering Blackley’s Bucket?</strong><br />Sign in or create an account before buying your ticket. <Link href="/events/nye-2026/blackleys-bucket">How to enter</Link></p>}
       </div>}
       <p className="ticket-selector__support">
         Having trouble? Contact <a href="mailto:info@upforitevents.co.uk">info@upforitevents.co.uk</a> for help.

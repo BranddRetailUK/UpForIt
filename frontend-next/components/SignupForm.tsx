@@ -92,7 +92,7 @@ export default function SignupForm() {
           disabled={status === "loading"}
         />
         <button className="btn btn--solid" type="submit" disabled={status === "loading"}>
-          {status === "loading" ? "SENDING..." : "SIGN UP"}
+          {status === "loading" ? "SENDING..." : "GET EVENT EMAILS"}
         </button>
         {message ? (
           <p

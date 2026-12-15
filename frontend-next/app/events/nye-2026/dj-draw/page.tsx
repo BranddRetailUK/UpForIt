@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import DjDraw from "./DjDraw";
 import "./dj-draw.css";
@@ -9,4 +10,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/events/nye-2026/dj-draw" }
 };
 
-export default function DjDrawPage() { return <DjDraw />; }
+export default function DjDrawPage() {
+  if (process.env.NODE_ENV === "production") redirect("/events/nye-2026/blackleys-bucket");
+  return <DjDraw />;
+}
