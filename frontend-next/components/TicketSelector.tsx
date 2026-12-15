@@ -237,7 +237,7 @@ export default function TicketSelector({
       <div role="status" aria-atomic="true">
         {free > 0 && (
           <div className="nye-breakdown">
-            <div><span>{paid} paid tickets × £10</span><span>£{(total / 100).toFixed(2)}</span></div>
+            <div className="nye-paid-line"><span>{paid} paid tickets × £10</span><span>£{(total / 100).toFixed(2)}</span></div>
             <div className="nye-bonus"><span>+ {free} free ticket{free === 1 ? "" : "s"}</span><span>You save £{savings / 100}</span></div>
           </div>
         )}
@@ -250,7 +250,7 @@ export default function TicketSelector({
       {finishedOrder && signedIn ? <p><Link href={`/account/orders/${finishedOrder}`}>View previous order</Link>. Choose “Start a new purchase” only if you want another order.</p> : null}
       {pendingGuestOrder && <div className="ticket-guest-recovery"><button className="ticket-guest-continue" type="button" disabled={busy} onClick={() => recoverGuest("resume")}>Resume previous checkout</button><button className="ticket-guest-toggle" type="button" disabled={busy} onClick={() => recoverGuest("cancel")}>Cancel previous unpaid checkout</button></div>}
       {verificationRequired ? <button disabled={busy} onClick={async()=>{setBusy(true);try{const response=await fetch('/api/auth/resend-verification',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({next:`/events/${eventSlug}#tickets`})});const result=await response.json();setError(response.ok?'Verification email queued. Check your inbox.':result.error);}finally{setBusy(false);}}}>Resend verification email</button> : null}
-      {nye && <p className="nye-entry-rules">18+ · ID required at the door · Last entry midnight</p>}
+      {nye && <p className="nye-entry-rules">18+ · ID required at the door<span className="nye-rule-divider"> · </span><span>Last entry midnight</span></p>}
       {!showAccountPrompt && <div className="ticket-selector__action">
         <button className="pop-button pop-button--yellow" type="button" disabled={busy || total === 0} onClick={() => checkout()}>
           {preview && process.env.NODE_ENV === "development" ? "Buy tickets (preview)" : preview && eventSlug === "nye-2026" ? <TicketLaunchCountdown /> : preview ? "Checkout opens when tickets go live" : busy ? "Opening checkout…" : finishedOrder ? "Start a new purchase" : nye ? `Continue with ${ticketCount} · £${total / 100}` : "Buy tickets"}
@@ -287,7 +287,7 @@ export default function TicketSelector({
         {nye && !preview && <p><strong>Entering Blackley’s Bucket?</strong><br />Sign in or create an account before buying your ticket. <Link href="/events/nye-2026/blackleys-bucket">How to enter</Link></p>}
       </div>}
       <p className="ticket-selector__support">
-        Having trouble? Contact <a href="mailto:info@upforitevents.co.uk">info@upforitevents.co.uk</a> for help.
+        Need help? <a href="mailto:info@upforitevents.co.uk">Email the team</a>
       </p>
     </section>
   );
