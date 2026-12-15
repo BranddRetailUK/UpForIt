@@ -1,3 +1,5 @@
+import {businessRange,preceding} from './reporting-range.mjs';
+import {eventId,briefing,orders,salesReport} from './reporting.mjs';
 import {sendStatic} from './static-response.mjs';
 import {pushConfiguration,savePushSubscription,pushDeviceStatus,removePushSubscription,logoutWithPush,testPush,startPushWorker} from './notifications.mjs';
 import {accountList,accountDetail} from './accounts.mjs';
@@ -143,6 +145,46 @@ const server=createServer(async(req,res)=>{
    return json(res,200,b.action==='create'?await createLiveTest(db,user,b,origin):await operateLiveTest(db,user,b.id,b.action));
   }
   if(p==='/api/checkout/reconcile'&&req.method==='POST'){if(!await rate('checkout-reconcile:'+user.id,20))throw httpError(429,'Too many reconciliation requests.');const b=await body(req);return json(res,200,await reconcileCheckout(db,user,b.id));}
+  const params=url.searchParams;
+  if(p==='/api/briefing'&&req.method==='GET')return json(res,200,await briefing(db,params.get('event')));
+  if(p==='/api/target'&&req.method==='POST'){
+   if(!await rate('target:'+user.id,60))throw httpError(429,'Too many updates.');
+   const b=await body(req),id=eventId(b.event);
+   if(!id||!Number.isInteger(b.target)||b.target<0||b.target>10000000)throw httpError(400,'Use a whole number up to 10 million.');
+   const client=await db.connect();
+   try{
+    await client.query('BEGIN');
+    if(b.target)await client.query('INSERT INTO admin_sales_targets VALUES ($1,$2) ON CONFLICT(event_id) DO UPDATE SET target=excluded.target',[id,b.target]);
+    else await client.query('DELETE FROM admin_sales_targets WHERE event_id=$1',[id]);
+    await audit(client,user,'Sales target updated',id,{target:b.target});await client.query('COMMIT');
+   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+   return json(res,200,{ok:true});
+  }
+  if(p==='/api/orders'&&req.method==='GET'){
+   const csv=params.get('export')==='csv',result=await orders(db,params,csv);
+   if(!csv)return json(res,200,result);
+   const keys=['id','order_number','event_title','status','created_at','paid_at','display_name','email','currency','total_minor','refunded_minor','ticket_count','checked_in','source','campaign','email_status','simulated','live_test'];
+   await audit(db,user,'Orders CSV exported',params.get('event'),{count:result.rows.length});
+   res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="upforit-orders.csv"'});
+   return res.end([keys.join(','),...result.rows.map(row=>{
+    const record={...row,source:row.source_attribution?.source,campaign:row.source_attribution?.campaign};
+    return keys.map(k=>csvCell(record[k] instanceof Date?record[k].toISOString():record[k])).join(',');
+   })].join('\r\n'));
+  }
+  if(p==='/api/report'&&req.method==='GET'){
+   const range=businessRange(params),previous=preceding(range),id=params.get('event');
+   const [current,prior,traffic,priorTraffic]=await Promise.all([salesReport(db,range,id),salesReport(db,previous,id),trafficAnalytics(range),trafficAnalytics(previous)]);
+   return json(res,200,{state:'ready',range,...current,traffic,prior,priorTraffic,updatedAt:new Date()});
+  }
+  if(p==='/api/section'&&req.method==='GET'){
+   switch(params.get('view')){
+    case 'signups':return json(res,200,{subscribers:(await db.query(subscriberSql+' ORDER BY s.created_at DESC')).rows});
+    case 'competition':return json(res,200,{entries:(await db.query(entrySql+' ORDER BY e.created_at DESC',[competitionId])).rows});
+    case 'settings':return json(res,200,{settings:(await db.query('SELECT * FROM mix_competitions WHERE id=$1',[competitionId])).rows[0]});
+    case 'activity':return json(res,200,{activity:(await db.query('SELECT a.action,a.created_at,u.display_name actor FROM admin_audit_log a JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 100')).rows});
+    default:throw httpError(400,'Unknown section.');
+   }
+  }
   if(p==='/api/kpis'&&req.method==='GET'){
    const range=reportingRange(url.searchParams);
    const [rows,traffic]=await Promise.all([kpiTrends(db,range),trafficAnalytics(range)]);
@@ -160,8 +202,8 @@ const server=createServer(async(req,res)=>{
    if(!await rate('campaign:'+user.id,60))throw httpError(429,'Too many campaign updates.');
    return json(res,200,await(p.endsWith('/save')?saveCampaign:queueCampaign)(db,user,await body(req)));
   }
-  if(p==='/api/meta-series'&&req.method==='GET')return json(res,200,await metaSeries(reportingRange(url.searchParams),url.searchParams.get("campaign")||""));
-  if(p==='/api/analytics' &&req.method==='GET')return json(res,200,await metaAnalytics(url.searchParams.get("campaign")||""));
+  if(p==='/api/meta-series'&&req.method==='GET')return json(res,200,await metaSeries(businessRange(url.searchParams),url.searchParams.get("campaign")||""));
+  if(p==='/api/analytics' &&req.method==='GET')return json(res,200,await metaAnalytics(url.searchParams.get("campaign")||"",businessRange(url.searchParams)));
   if(p==='/api/traffic'&&req.method==='GET'){
    const days=Number(url.searchParams.get('days')||7);
    if(![1,7,30].includes(days))throw httpError(400,'Choose 1, 7 or 30 days.');

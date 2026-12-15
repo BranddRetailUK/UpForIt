@@ -23,3 +23,9 @@ test('short traffic ranges return hourly buckets with unknown history and record
  assert.deepEqual(result.daily.map(r=>r.pageviews),[null,0,4,0,0]);
  assert.equal(result.daily.at(-1).label,'2026-10-23T12:00:00Z');
 });
+
+test('London series labels do not gain an extra day during BST',async()=>{
+ const read=createTrafficAnalytics({db:{query:async()=>({rows:[{started:'2026-01-01',daily:[],sessions:[]}]})}});
+ const result=await read({since:'2026-10-22T23:00:00Z',until:'2026-10-26T00:00:00Z',zone:'Europe/London'});
+ assert.deepEqual(result.daily.map(d=>d.label),['2026-10-23','2026-10-24','2026-10-25']);
+});

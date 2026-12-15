@@ -1,20 +1,21 @@
+import {londonDate} from './reporting-range.mjs';
 import {visibleMetaCampaigns} from './meta-campaigns.mjs';
 import {createHmac} from 'node:crypto';
 const cache=new Map();
-export async function metaAnalytics(campaignId=""){
+export async function metaAnalytics(campaignId="",window){
  if(campaignId&&!/^\d+$/.test(campaignId))return {state:"error",reason:"invalid_campaign"};
- const cached=cache.get(campaignId);
+ const range=window?{since:londonDate(window.since),until:londonDate(Date.parse(window.until)-1)}:{since:londonDate(Date.now()-29*86400000),until:londonDate(Date.now())};
+ const key=JSON.stringify([campaignId,range]);
+ const cached=cache.get(key);
  if(cached&&cached.until>Date.now())return cached.value;
  const account=process.env.META_AD_ACCOUNT_ID,token=process.env.META_MARKETING_API_ACCESS_TOKEN,secret=process.env.META_APP_SECRET;
  if(!/^act_\d+$/.test(account||'')||!token)return {state:'not_configured'};
- const until=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const start=new Date(until+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-29);const range={since:start.toISOString().slice(0,10),until};
  const version=/^v\d+\.\d+$/.test(process.env.META_GRAPH_API_VERSION||'')?process.env.META_GRAPH_API_VERSION:'v25.0';
  const get=async(path,params)=>{const url=new URL(`https://graph.facebook.com/${version}/${account}/${path}`);Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,v));if(secret)url.searchParams.set('appsecret_proof',createHmac('sha256',secret).update(token).digest('hex'));const r=await fetch(url,{headers:{authorization:`Bearer ${token}`},signal:AbortSignal.timeout(8000)});const body=await r.json();if(!r.ok||body.error){const error=new Error('Meta unavailable');error.reason=body.error?.code===190||r.status===401?'authorization':[10,200].includes(body.error?.code)||r.status===403?'permissions':r.status===429||[4,17,32,613].includes(body.error?.code)?'rate_limit':'provider';throw error;}return body;};
  try{
   // Read lifecycle states, then exclude the retired campaigns before requesting metrics.
   let campaigns=[],after;
-  do{const result=await get('campaigns',{fields:'id,name,status,effective_status',limit:'100',...(after?{after}:{})});campaigns.push(...(result.data||[]));after=result.paging?.next?result.paging?.cursors?.after:null;}while(after&&campaigns.length<1000);
+  do{const result=await get('campaigns',{fields:'id,name,status,effective_status,objective',limit:'100',...(after?{after}:{})});campaigns.push(...(result.data||[]));after=result.paging?.next?result.paging?.cursors?.after:null;}while(after&&campaigns.length<1000);
   campaigns=visibleMetaCampaigns(campaigns);
   const campaignOptions=campaigns.filter(c=>(c.effective_status||c.status)==='ACTIVE');
   if(campaignId)campaigns=campaigns.filter(c=>c.id===campaignId);
@@ -35,7 +36,7 @@ export async function metaAnalytics(campaignId=""){
   const zero=()=>({spend:0,impressions:0,clicks:0,outboundClicks:0,landingViews:0});
   const add=(a,b)=>{for(const k of Object.keys(a))a[k]+=b[k];return a;};
   const rows=await insights();
-  const data=campaigns.map(c=>({id:c.id,name:c.name,status:c.effective_status||c.status||'UNKNOWN',...rows.filter(r=>r.campaign_id===c.id).reduce((a,r)=>add(a,metrics(r)),zero())}));
+  const data=campaigns.map(c=>({id:c.id,name:c.name,objective:c.objective,status:c.effective_status||c.status||'UNKNOWN',...rows.filter(r=>r.campaign_id===c.id).reduce((a,r)=>add(a,metrics(r)),zero())}));
   const all=data.reduce((a,c)=>add(a,c),zero());
   const breakdowns=Object.fromEntries(await Promise.all([
    ['placements','publisher_platform,platform_position'],['devices','impression_device'],['countries','country']
@@ -63,6 +64,6 @@ export async function metaAnalytics(campaignId=""){
    const adMetrics=await insights(null,'ad');
    ads.rows=inventory.map(a=>({id:a.id,name:a.name,campaignId:a.campaign_id,campaignName:campaigns.find(c=>c.id===a.campaign_id)?.name||'',status:a.effective_status||a.status||'UNKNOWN',startTime:a.adset?.start_time,endTime:a.adset?.end_time,pixelId:a.adset?.promoted_object?.pixel_id||null,...adMetrics.filter(r=>r.ad_id===a.id).reduce((sum,r)=>add(sum,metrics(r)),zero())}));
   }catch(error){ads={state:'error',reason:error.reason||'unavailable'};}
-  const value={state:'ready',range,all,campaigns:data,campaignOptions,breakdowns,ads};cache.set(campaignId,{value,until:Date.now()+60000});if(cache.size>50)cache.delete(cache.keys().next().value);return value;
+  const value={state:'ready',updatedAt:new Date(),range,all,campaigns:data,campaignOptions,breakdowns,ads};cache.set(key,{value,until:Date.now()+60000});if(cache.size>50)cache.delete(cache.keys().next().value);return value;
  }catch(error){return {state:'error',reason:error.reason||'unavailable'};}
 }

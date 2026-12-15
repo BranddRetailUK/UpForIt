@@ -22,7 +22,7 @@ try{
  let serverError='';server.stderr.on('data',d=>{serverError+=d.toString();process.stderr.write(d);});
  for(let i=0;i<60;i++){try{const r=await fetch(origin+'/health');if(r.ok)break;}catch{}await new Promise(r=>setTimeout(r,100));if(i===59)throw Error('Server did not start: '+serverError);}
  const request=(path,body,cookie='',sentOrigin=origin)=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{...(cookie?{cookie}:{}),...(body===undefined?{}:{'Content-Type':'application/json',Origin:sentOrigin})},...(body===undefined?{}:{body:JSON.stringify(body)})});
- for(const path of ['/api/notifications','/api/ticket-test','/api/bucket','/api/bucket?export=csv','/api/dashboard','/api/kpis','/api/analytics','/api/traffic','/api/campaigns','/api/campaign?id=00000000-0000-4000-8000-000000000000','/api/export?type=signups'])assert.equal((await request(path)).status,401);
+ for(const path of ['/api/briefing','/api/orders','/api/report','/api/section','/api/notifications','/api/ticket-test','/api/bucket','/api/bucket?export=csv','/api/dashboard','/api/kpis','/api/analytics','/api/traffic','/api/campaigns','/api/campaign?id=00000000-0000-4000-8000-000000000000','/api/export?type=signups'])assert.equal((await request(path)).status,401);
  assert.equal((await request('/api/checkout/reconcile',{id:randomUUID()})).status,401);
  assert.equal((await request('/api/ticket-test',{action:'create'})).status,401);
  assert.equal((await request('/api/login',{email:'admin@example.com',password},'','https://evil.example.com')).status,403);
@@ -88,6 +88,24 @@ try{
   await db.query("INSERT INTO tickets(id,public_id,ticket_number,order_id,order_item_id,user_id,event_id,ticket_type_name,admission_index) VALUES($1,$2,$3,$4,$5,$6,$7,'Admission',1)",[ticket,randomUUID(),`TEST-${ticket}`,order,item,uid,bucketEvent]);
   await db.query("INSERT INTO bucket_entries(id,event_id,user_id,ticket_id,dj_name) VALUES($1,$2,$3,$4,$5)",[entryId,bucketEvent,uid,ticket,`DJ ${i}`]);
  }
+ // Customer reporting must reconcile tracked tests without altering admissions.
+ await db.query("INSERT INTO ticket_admin_live_tests(order_id,actor_user_id,expires_at) VALUES($1,$2,now()+interval '15 minutes')",[entrants[1].order,admin]);
+ await db.query("INSERT INTO ticket_audit_log(id,order_id,action) VALUES($1,$2,'admin_simulated_purchase')",[randomUUID(),entrants[2].order]);
+ await db.query("UPDATE ticket_orders SET refunded_minor=250 WHERE id=$1",[entrants[3].order]);
+ const readReport=async path=>{const response=await request(path,undefined,cookie);assert.equal(response.status,200,path);return response.json();};
+ assert.equal((await request('/api/target',{event:bucketEvent,target:100},cookie,'https://evil.example.com')).status,403);
+ assert.equal((await request('/api/target',{event:bucketEvent,target:100},cookie)).status,200);
+ const brief=await readReport('/api/briefing?event='+bucketEvent);
+ assert.equal(brief.event.target,100);assert.equal(brief.metrics.paid_orders,8);assert.equal(brief.metrics.tests,2);
+ assert.equal(brief.metrics.issued_tickets,8);assert.equal(Number(brief.metrics.revenue_minor),7750);
+ const salesReport=await readReport('/api/report?days=7&event='+bucketEvent);
+ assert.equal(salesReport.rows.reduce((s,r)=>s+r.revenue,0),77.5);assert.equal(salesReport.started,8);assert.equal(salesReport.sources[0].orders,8);
+ assert.equal((await readReport('/api/orders?scope=test')).total,2);
+ assert.equal((await readReport('/api/orders?q=dj1&scope=customer')).total,0);
+ assert.equal((await readReport('/api/orders?scope=all&status=paid')).total,10);
+ assert.equal((await readReport('/api/section?view=activity')).activity[0].action,'Sales target updated');
+ const csvOrders=await request('/api/orders?export=csv',undefined,cookie);
+ assert.equal((await csvOrders.text()).split('\r\n').length,9);
  assert.equal((await request('/api/bucket',{action:'draw'},cookie,'https://evil.example.com')).status,403);
  assert.equal((await request('/api/bucket',{action:'draw'},cookie)).status,409);
  assert.equal((await request('/api/bucket',{action:'invalid'},cookie)).status,400);

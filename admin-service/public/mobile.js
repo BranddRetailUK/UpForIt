@@ -58,7 +58,7 @@ function convertTables(){
       const status=statusIndex>=0?row.cells[statusIndex]?.textContent.trim()||'':'';
       return {search,status,card:cardFor(row,headers)};
     });
-    const searchable=!dialog&&!['accounts','competition'].includes(route)&&(rows.length>5||['tickets','signups'].includes(route));
+    const searchable=!dialog&&!['accounts','competition','tickets'].includes(route)&&(rows.length>5||['tickets','signups'].includes(route));
     if(searchable){
       const form=make('form','mobile-list-search'),input=make('input');input.type='search';input.placeholder='Search '+(headers[0]==='Order'?'orders':headers[0]==='Email address'?'email sign-ups':headers[0].toLowerCase());input.setAttribute('aria-label',input.placeholder);input.value=state.query;
       const submit=make('button','button', 'Search');submit.type='submit';form.append(input,submit);

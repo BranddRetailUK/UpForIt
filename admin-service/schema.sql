@@ -47,3 +47,9 @@ CREATE INDEX IF NOT EXISTS admin_email_event_recipient_idx ON admin_email_events
 CREATE TABLE IF NOT EXISTS admin_email_suppressions (
  email text PRIMARY KEY,reason text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Planning only. Never used to decide whether checkout can issue tickets.
+CREATE TABLE IF NOT EXISTS admin_sales_targets (
+ event_id uuid PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+ target integer NOT NULL CHECK(target BETWEEN 1 AND 10000000)
+);

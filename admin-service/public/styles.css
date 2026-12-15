@@ -107,3 +107,74 @@ dialog:has(.account-detail) #dialog-title{font-size:24px;overflow-wrap:anywhere}
 .sidebar .brand .logo{width:230px;max-width:100%;height:auto;margin:0 auto}
 
 #meta-campaign{max-width:min(520px,100%)}
+
+/* Event and marketing reports */
+.sidebar .nav{gap:2px}
+.sidebar .nav small{font-size:10px;letter-spacing:1.6px;color:#aaa;text-transform:uppercase;padding:14px 13px 5px}
+.sidebar .nav a{padding:10px 13px;font-size:14px;min-height:40px}
+.sidebar .nav a svg{width:20px;height:20px}
+.sidebar .brand{margin-bottom:18px}
+.page-heading h1{font-size:clamp(24px,2.1vw,34px);letter-spacing:-1px}
+.page-heading{margin-bottom:16px;gap:12px;flex-wrap:wrap}
+.report-note,.order-link small,.campaign-row small{font-size:13px;font-weight:500;color:#bdbdbd;line-height:1.55;margin:8px 0 16px;display:block}
+.metrics,.report-cols,.campaign-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.metric,.report-box,.kpi-panel{border:1px solid #383838;border-radius:12px;background:var(--panel);min-width:0}
+.metric{padding:18px;text-align:left;color:white;display:flex;flex-direction:column;gap:8px;justify-content:center;overflow-wrap:anywhere}
+.metric span{font-size:14px}
+.metric strong{font:400 clamp(23px,2vw,36px) "Archivo Black",sans-serif;letter-spacing:-1px}
+.metric small{font-size:12px;color:#bbb}
+.metric .up{color:#88e9b6}.metric .down{color:#ff9d95}
+button.metric:hover{border-color:var(--yellow)}
+.metric.chosen{color:#121212;background:var(--yellow);border-color:transparent}
+.metric.chosen small{color:#242800}
+.report-cols{grid-template-columns:minmax(0,1.8fr) minmax(275px,1fr)}
+.report-box,.kpi-panel{padding:22px;margin-bottom:18px}
+.report-cols>.panel{margin:0}
+.report-box h2{margin:0 0 17px}
+.pair,.order-link,.plot-head,.report-bar,.pickers,#order-filters,.report-tabs{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.pair,.order-link{font-size:14px;border-top:1px solid var(--line);padding:13px 0;overflow-wrap:anywhere}
+.pair>span{font-weight:500;color:#ccc}.pair>strong{text-align:right}
+.order-link{width:100%;color:white;background:none;border:0;border-top:1px solid var(--line);text-align:left}
+.order-link:hover,.report-box summary:hover{color:var(--yellow)}
+.order-link small{margin:3px 0 0}.order-link b{white-space:nowrap}
+.report-box progress{width:100%;accent-color:var(--yellow)}
+.report-box summary{padding:13px 0;cursor:pointer;overflow-wrap:anywhere}
+.report-box input,.report-box select,.report-bar select,.plot-head select,#report-event{min-width:0;max-width:100%;height:42px;background:#191919;border:1px solid #474747;border-radius:7px;color:white;padding:0 10px;font-size:14px}
+.report-bar,.report-tabs,.pickers,#order-filters,.plot-head{flex-wrap:wrap}
+.report-bar{position:sticky;top:0;z-index:3;padding:10px 0;background:var(--bg);margin-bottom:12px}
+.report-tabs,#order-filters{justify-content:flex-start;gap:6px}
+.report-tabs button{border-radius:7px;border:1px solid var(--line);padding:11px 14px;background:#222;color:#eee;font-size:14px}
+.report-tabs button[aria-pressed=true]{color:#141414;background:var(--yellow)}
+#meta-campaign{max-width:min(330px,100%)}
+#order-filters{margin-bottom:18px}#order-filters input{flex:1 1 240px}
+#goal input{width:50%;margin-right:8px}
+.plot-head{margin-bottom:14px}.plot-head #Metric{color:var(--yellow)}.plot-head #Compare{color:#80ceff}
+.campaign-row{border-bottom:1px solid #393939}.campaign-values{margin:6px 0 0}.campaign-values .pair{flex-wrap:wrap}
+.waiting{padding:35px;color:#bbb;background:linear-gradient(100deg,#222 25%,#303030 50%,#222 75%);background-size:200% 100%}
+@media(prefers-reduced-motion:no-preference){
+ .waiting{animation:load-panel 1.6s linear infinite}
+ .kpi-plot polyline{stroke-dasharray:1;animation:draw-series .55s cubic-bezier(.2,.6,.4,1)}
+ .kpi-plot polygon,.kpi-plot circle{animation:fade-series .55s ease}
+ .metric{transition:background .16s,color .16s,border-color .16s}
+}
+@keyframes load-panel{to{background-position:-200% 0}}
+@keyframes draw-series{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes fade-series{from{opacity:0}to{opacity:1}}
+@media(max-width:1200px){
+ .report-cols{grid-template-columns:minmax(0,1fr)}
+ .metrics,.campaign-values{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .mobile-admin .page-heading h1{position:static;clip:auto;height:auto;width:auto;overflow:visible;font-size:23px}
+ .mobile-admin .page-heading:has(>.actions:empty){display:flex}
+ .mobile-admin .report-bar{top:0;position:relative;gap:10px;padding-top:0}
+ .report-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .report-tabs button{padding:11px 5px;font-size:13px}
+ .metric,.report-box,.mobile-admin .kpi-panel{padding:13px}
+ .metric strong{font-size:clamp(18px,5vw,23px)}
+ .metrics,.campaign-values{gap:9px}.metric span,.report-note,.pair{font-size:12px}
+ .pickers select,.plot-head select,#order-filters select,.page-heading .actions select{flex:1 1 105px;width:0;min-width:0;font-size:12px;padding:0 4px}
+ .pickers{width:100%}.report-box .table-footer{flex-wrap:wrap;gap:6px;padding:12px 0}
+ .report-box .table-footer .button{font-size:11px;padding:8px}
+ .report-box .mobile-list{min-width:0}
+}

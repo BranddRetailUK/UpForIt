@@ -24,3 +24,13 @@ test('calendar presets use UTC boundaries',()=>{
  assert.equal(range('days=lastmonth').until,'2026-10-01T00:00:00.000Z');
  assert.equal(range('days=ytd').since,'2026-01-01T00:00:00.000Z');
 });
+
+import {businessRange,preceding} from '../reporting-range.mjs';
+test('UK reporting days retain both DST boundaries and equal prior duration',()=>{
+ const spring=businessRange(new URLSearchParams('from=2026-03-29&to=2026-03-29'),now);
+ assert.equal(spring.days*24,23);
+ const autumn=businessRange(new URLSearchParams('from=2026-10-25&to=2026-10-25'),new Date('2026-11-03'));
+ assert.equal(autumn.days*24,25);
+ assert.equal(preceding(autumn).until,autumn.since);
+ assert.equal(businessRange(new URLSearchParams('days=7'),now).since,'2026-10-13T23:00:00.000Z');
+});

@@ -55,3 +55,13 @@ test('hourly series retain intraday points and totals without stretching the SVG
  assert.doesNotMatch(html,/preserveAspectRatio="none"/);
  assert.match(kpiCards({rows,selected:'revenue',context:'overview'}),/£10.00/);
 });
+
+test('comparison graph uses a separate scale, retains gaps and exposes paired values',()=>{
+ const rows=[{day:'2026-12-10',revenue:40,tickets:3},{day:'2026-12-11',revenue:0,tickets:0}];
+ const html=kpiChart({rows,selected:'revenue',compare:'tickets',context:'overview',renderWidth:640});
+ assert.match(html,/stroke="#80ceff"/);
+ assert.match(html,/Tickets issued: 3/);
+ assert.match(html,/£40.00/);
+ assert.doesNotMatch(html,/NaN|Infinity/);
+ assert.doesNotMatch(kpiChart({rows,selected:'revenue',compare:'spend',context:'overview'}),/stroke="#80ceff"/);
+});

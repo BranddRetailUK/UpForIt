@@ -26,3 +26,23 @@ export function reportingRange(params,now=new Date()){
 }
 
 export function reportingBucket(range){return Date.parse(range.until)-Date.parse(range.since)<=2*86400000?'hour':'day';}
+
+// Convert a London calendar midnight independently at each boundary (23/25h days).
+export const londonDate=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
+export function midnightUK(date){
+ const utc=Date.parse(date+'T00:00:00Z');
+ return utc-(londonDate(utc-3600000)===date?3600000:0);
+}
+export function businessRange(params,now=new Date()){
+ const today=londonDate(now),iso=t=>new Date(t).toISOString(),day=t=>iso(t).slice(0,10);
+ const londonNow=new Date(Date.parse(today)+((now-midnightUK(today))%dayMs||1));
+ const r=reportingRange(params,londonNow);
+ if(r.period==='1')return {...reportingRange(params,now),zone:'Europe/London'};
+ const since=midnightUK(/^\d+$/.test(r.period)?day(Date.parse(today)-(Number(r.period)-1)*dayMs):r.since.slice(0,10));
+ const until=['lastmonth','yesterday'].includes(r.period)||r.to&&r.to<today?midnightUK(r.until.slice(0,10)):now.getTime();
+ return {...r,since:iso(since),until:iso(until),zone:'Europe/London',days:(until-since)/dayMs};
+}
+export function preceding(range){
+ const end=Date.parse(range.since);
+ return {since:new Date(end-(Date.parse(range.until)-end)).toISOString(),until:range.since,zone:range.zone};
+}

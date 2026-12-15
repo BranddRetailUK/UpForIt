@@ -4,9 +4,9 @@
 
 **UpForIt ADMIN** opens at `/mobile` and installs from Safari's Add to Home Screen using `/admin.webmanifest`. Its identity, scope and yellow smiley ADMIN icon are separate from UpForIt SCANNER. Phone visits to `/` (up to 760px) and standalone launches redirect to `/mobile`, preserving query/hash navigation; the desktop console remains at `/` on larger screens.
 
-The phone shell retains the existing dark/yellow branding, fonts, authenticated controllers, shared database and server-side role/same-origin checks. It loads `mobile.js`/`mobile.css` around the existing feature controllers. Bottom navigation: Home, Tickets, Accounts, Bucket, More. More includes analytics, email sign-ups, campaigns, mix competition, settings, scanner, live paid test, installation help, refresh and sign-out. Home defaults to month-to-date reporting with four key metrics, the existing yellow chart, three latest paid orders and three new accounts. Charts fit the phone width and retain all data points; date labels are reduced for legibility. The desktop chart behavior remains unchanged.
+The phone dock opens Home, Tickets, Analytics, Accounts and More. More includes Bucket, email, competitions, settings, notifications, activity, scanner and test tools. Desktop retains its left sidebar. The graph supports a second series with an independent right-hand scale, keyboard inspection and reduced motion.
 
-Orders/accounts/subscribers use compact cards opening the existing detail sheets. Other reports use expandable cards that retain their fields and actions. Client-side list search and status filters apply to loaded rows, with 25 results initially and Show more. The paid-order feed is still limited to the latest 500, account search/pagination stays server-side (50 per page), campaign history is capped at 200, and each existing reporting limit remains disclosed. CSV exports retain their existing server behavior. Mutations still use the existing explicit form/button actions and campaign SEND confirmation; opening a page never sends a campaign or changes a ticket. No offline writes or caching of private responses are introduced. Network loss displays a reconnect notice.
+Orders use server-side filtering and pagination (25 per page), including sources, test scope, status, search and attention filters. CSV exports use the applied filters and are capped at 50,000 orders. Accounts use server-side pages of 50. Other mobile tables retain local card filtering. No private reports are cached offline.
 
 ### Admin push notifications
 
@@ -54,7 +54,7 @@ Railway variables reference FRONTEND values: DATABASE_URL, AUTH_RATE_LIMIT_SECRE
 
 Startup transactionally creates three additive tables under an advisory lock: `admin_signup_preferences`, `admin_mix_reviews`, `admin_audit_log`. No existing rows or storefront schemas are rewritten. Existing sign-ups default to Subscribed until explicitly changed. Use the Subscribed export filter for campaigns; the Email campaigns page uses this subscribed audience directly and additionally excludes campaign suppressions. Exports include a status column. The public sign-up endpoint does not undo an admin unsubscribe.
 
-Mix edits and competition settings update existing tables and audit logs; review flags live in the new admin table. Dates are displayed in London time except settings inputs, explicitly labelled UTC to avoid daylight-saving ambiguity. Valid vote totals use the existing verified, enabled voter rules. Uploaded audio can be played; linked mixes open SoundCloud. Ticket confirmation resends enter the existing encrypted email queue. Ticket pricing remains governed by the storefront's release configuration. Orders show the latest 500 with the full count; other records and exports are complete. Meta reports campaigns and their effective lifecycle statuses for the last 30 days.
+Mix edits and competition settings update existing tables and audit logs; review flags live in the new admin table. Dates are displayed in London time except settings inputs, explicitly labelled UTC to avoid daylight-saving ambiguity. Valid vote totals use the existing verified, enabled voter rules. Uploaded audio can be played; linked mixes open SoundCloud. Ticket confirmation resends enter the existing encrypted email queue. Ticket pricing remains governed by the storefront's release configuration.
 
 ## Verification
 
@@ -103,7 +103,7 @@ Validation: run the existing admin HTTP/scanner suites and `DATABASE_URL=postgre
 
 Meta reporting excludes the nine retired campaign IDs in `meta-campaigns.mjs` from insight queries, rows and all ad KPI totals. The current Tickets + Bucket live campaign and future campaigns remain included, including if subsequently paused. Meta delivery settings are unchanged.
 
-Home and Analytics use six date-range KPI cards above the graph: page hits, tickets issued, sales, revenue, email sign-ups and mix entries. Clicking a card selects the series. Website visits and the separate traffic-summary/banner are omitted; top-page and landing-page tables remain on Analytics. Production FRONTEND and EMAIL_WORKER_PRODUCTION watch `/frontend-next/**`, so admin-only pushes do not replace their separately uploaded storefront releases.
+Overview and Analytics default to seven UK calendar days including today. The 24-hour option is rolling. Meta campaign tables use calendar days, so switching from a rolling day to Meta selects Today. Graphs use hourly points up to 48 hours, then London dates. Period comparisons use the preceding equal duration. Website traffic is sitewide and consented. Mix entries relate to NYE 2026.
 
 ## Consented order sources
 
@@ -111,4 +111,12 @@ Deploy storefront migration `020_order_attribution.sql` before ADMIN. After opti
 
 Public admin assets use ETag revalidation; authenticated JSON remains no-store. Large public artwork uses the existing Cloudinary CDN.
 
-Analytics ad KPI cards select spend, impressions or link clicks on the shared graph. Their totals use the selected UTC range, rounded to Meta calendar-hour precision, with hourly points for short ranges and daily totals for longer ranges. The lower Meta reports retain their existing reporting window. Meta hours are converted from the account timezone; unavailable reports remain unavailable rather than showing zero. Repeated DST hours that Meta combines cannot be split into separate UTC hourly points.
+Meta summaries and details use the selected calendar range. The chart uses whole Meta hours and may be unavailable where repeated DST hours cannot be split. Credential errors are surfaced separately from sales and traffic.
+
+## Event reporting
+
+The admin service creates admin_sales_targets on startup. A target is optional, audited and independent of checkout capacity. Projections extend the trailing seven-day ticket pace to the event day. Tier availability reflects reservations, including tests.
+
+Commercial totals exclude simulated and authorised live tests. Paid order count and average use positive-price orders currently paid. Net revenue uses payment date and deducts refunds before fees. Ticket volume includes non-void free tickets. Checkout outcomes group positive-price attempts by creation date, including repeat attempts and later refunds. Recorded campaign information cannot prove causation.
+
+The UI loads /api/briefing, /api/report, /api/orders and /api/section behind the existing admin session checks. /api/dashboard and /api/kpis remain for compatibility. Validate with npm run check, npm test and scripts/integration-test.mjs on disposable localhost PostgreSQL.

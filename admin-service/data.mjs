@@ -1,3 +1,4 @@
+import {customer} from './reporting.mjs';
 import {reportingBucket} from './reporting-range.mjs';
 import {randomUUID} from 'node:crypto';
 import {encryptJson,httpError,validateEntry,validateSettings} from './security.mjs';
@@ -16,15 +17,15 @@ export async function dashboard(db){
  (SELECT COALESCE(sum(quantity),0)::int FROM ticket_order_items WHERE order_id=o.id AND unit_price_minor=0) free_count,
  (SELECT count(*)::int FROM tickets t WHERE t.order_id=o.id AND t.status='checked_in') checked_in,
  EXISTS(SELECT 1 FROM ticket_audit_log a WHERE a.order_id=o.id AND a.action='admin_simulated_purchase') simulated
- FROM ticket_orders o LEFT JOIN users u ON u.id=o.user_id JOIN events e ON e.id=o.event_id WHERE o.status='paid' ORDER BY o.created_at DESC LIMIT 500`),
+ FROM ticket_orders o LEFT JOIN users u ON u.id=o.user_id JOIN events e ON e.id=o.event_id WHERE ${customer} AND o.status='paid' AND o.total_minor>0 ORDER BY o.created_at DESC LIMIT 500`),
  db.query(`SELECT tt.id,tt.name,tt.price_minor,tt.currency,tt.capacity,tt.is_active,e.sales_open,e.title event_title,
- COALESCE((SELECT sum(i.quantity)::int FROM ticket_order_items i JOIN ticket_orders o ON o.id=i.order_id WHERE i.ticket_type_id=tt.id AND o.status='paid'),0) sold
+ COALESCE((SELECT sum(i.quantity)::int FROM ticket_order_items i JOIN ticket_orders o ON o.id=i.order_id WHERE i.ticket_type_id=tt.id AND ${customer} AND o.status='paid'),0) sold
  FROM ticket_types tt JOIN events e ON e.id=tt.event_id WHERE tt.archived_at IS NULL ORDER BY e.starts_at,tt.sort_order`),
- db.query(`SELECT (SELECT count(*)::int FROM ticket_orders WHERE status='paid') paid_orders,
- (SELECT COALESCE(sum(total_minor-refunded_minor),0) FROM ticket_orders WHERE paid_at IS NOT NULL) revenue_minor,
- (SELECT count(*)::int FROM tickets WHERE status<>'void') issued_tickets,
- (SELECT count(*)::int FROM tickets WHERE status='checked_in') checked_in,
- (SELECT count(*)::int FROM ticket_orders WHERE status='paid') order_count`),
+ db.query(`SELECT (SELECT count(*)::int FROM ticket_orders o WHERE ${customer} AND o.status='paid' AND o.total_minor>0) paid_orders,
+ (SELECT COALESCE(sum(total_minor-refunded_minor),0) FROM ticket_orders o WHERE ${customer} AND paid_at IS NOT NULL) revenue_minor,
+ (SELECT count(*)::int FROM tickets t JOIN ticket_orders o ON o.id=t.order_id WHERE ${customer} AND t.status<>'void') issued_tickets,
+ (SELECT count(*)::int FROM tickets t JOIN ticket_orders o ON o.id=t.order_id WHERE ${customer} AND t.status='checked_in') checked_in,
+ (SELECT count(*)::int FROM ticket_orders o WHERE ${customer} AND o.status='paid' AND o.total_minor>0) order_count`),
  db.query(`SELECT id,title,starts_at,venue_name,slug FROM events WHERE status='published' AND ends_at>now() ORDER BY starts_at LIMIT 1`),
  db.query(`SELECT to_char(series_day,'YYYY-MM-DD') AS day,count(s.id)::int count FROM generate_series((now() AT TIME ZONE 'Europe/London')::date-29,(now() AT TIME ZONE 'Europe/London')::date,interval '1 day') AS series_day LEFT JOIN signups s ON (s.created_at AT TIME ZONE 'Europe/London')::date=series_day::date GROUP BY series_day ORDER BY series_day`),
  db.query(`SELECT a.action,a.created_at,u.display_name actor FROM admin_audit_log a JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 8`),
@@ -65,9 +66,9 @@ export async function kpiTrends(db,range){
  const unit=reportingBucket(range),format=unit==='hour'?'YYYY-MM-DD\"T\"HH24:00:00\"Z\"':'YYYY-MM-DD';
  return (await db.query(`WITH activity AS (
  SELECT created_at AS at, 'signups' AS metric, 1::numeric AS value FROM signups WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
- UNION ALL SELECT created_at, 'tickets', 1 FROM tickets WHERE status<>'void' AND created_at >= $1::timestamptz AND created_at < $2::timestamptz
- UNION ALL SELECT paid_at, 'conversions', 1 FROM ticket_orders WHERE status='paid' AND paid_at >= $1::timestamptz AND paid_at < $2::timestamptz
- UNION ALL SELECT paid_at, 'revenue', (total_minor-refunded_minor)::numeric/100 FROM ticket_orders WHERE paid_at >= $1::timestamptz AND paid_at < $2::timestamptz
+ UNION ALL SELECT t.created_at, 'tickets', 1 FROM tickets t JOIN ticket_orders o ON o.id=t.order_id WHERE ${customer} AND t.status<>'void' AND t.created_at >= $1::timestamptz AND t.created_at < $2::timestamptz
+ UNION ALL SELECT paid_at, 'conversions', 1 FROM ticket_orders o WHERE ${customer} AND o.status='paid' AND o.total_minor>0 AND paid_at >= $1::timestamptz AND paid_at < $2::timestamptz
+ UNION ALL SELECT paid_at, 'revenue', (total_minor-refunded_minor)::numeric/100 FROM ticket_orders o WHERE ${customer} AND paid_at >= $1::timestamptz AND paid_at < $2::timestamptz
  UNION ALL SELECT created_at, 'mixes', 1 FROM mix_entries WHERE competition_id='nye-2026' AND created_at >= $1::timestamptz AND created_at < $2::timestamptz
  ) SELECT to_char(day,$4) AS day,
  COALESCE(sum(value) FILTER (WHERE metric='signups'),0) AS signups,
