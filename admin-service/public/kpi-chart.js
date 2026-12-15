@@ -75,14 +75,26 @@ export function chartDateTicks(length,maxTicks=6){
  return Array.from({length:Math.floor((length-1)/step)+1},(_,i)=>i*step);
 }
 
+let chartEvents;
 export function bindKpiCharts(root=document){
+ chartEvents?.abort();
+ chartEvents=new AbortController();
+ const dismissers=new Set();
+ const dismiss=()=>{for(const hide of dismissers)hide();};
+ const options={signal:chartEvents.signal};
+ // Scroll doesn't bubble: also catch the mobile content pane and nested scrollers.
+ window.addEventListener('scroll',dismiss,{...options,capture:true,passive:true});
+ window.addEventListener('resize',dismiss,options);
+ window.visualViewport?.addEventListener('resize',dismiss,options);
  for(const observer of chartObservers.values())observer.disconnect();
  chartObservers.clear();
  for(const plot of root.querySelectorAll('.kpi-chart')){
+  let hideCurrent;
   const bindPoints=()=>{
   const points=[...plot.querySelectorAll('.kpi-hit')],tooltip=plot.querySelector('.kpi-tooltip'),announcement=plot.querySelector('.kpi-announcement');
   let highlighted;
-  const hide=()=>{highlighted=null;tooltip.hidden=true;for(const p of points)p.classList.remove('active');};
+  const hide=()=>{if(!highlighted)return;highlighted.classList.remove('active');highlighted=null;tooltip.hidden=true;};
+  hideCurrent=hide;
   const show=(point,event)=>{
    if(highlighted===point&&event)return;
    highlighted?.classList.remove('active');highlighted=point;point.classList.add('active');
@@ -96,15 +108,21 @@ export function bindKpiCharts(root=document){
    tooltip.style.left=Math.max(8,Math.min(x+16,window.innerWidth-w-8))+'px';
    tooltip.style.top=Math.max(8,y+18+h>window.innerHeight?y-h-12:y+18)+'px';
   };
-  plot.onpointerleave=hide;plot.onfocusout=event=>{if(!plot.contains(event.relatedTarget))hide();};plot.querySelector('.kpi-plot').onscroll=hide;
+  plot.onpointerleave=event=>{if(event.pointerType!=='touch')hide();};
+  plot.onpointercancel=hide;
+  plot.onfocusout=event=>{if(!plot.contains(event.relatedTarget))hide();};
   points.forEach((point,i)=>{
-   point.onpointerdown=event=>show(point,event);point.onpointerenter=event=>show(point,event);point.onpointermove=event=>show(point,event);point.onfocus=()=>show(point);point.onblur=hide;
+   const hover=event=>{if(event.pointerType!=='touch')show(point,event);};
+   point.onpointerenter=hover;point.onpointermove=hover;
+   point.onpointerup=event=>{if(event.pointerType==='touch')show(point,event);};
+   point.onfocus=()=>show(point);point.onblur=hide;
    point.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','Escape'].includes(event.key))return;event.preventDefault();if(event.key==='Escape'){hide();point.blur();return;}const next=points[Math.max(0,Math.min(points.length-1,i+(event.key==='ArrowRight'?1:-1)))];point.setAttribute('tabindex','-1');next.setAttribute('tabindex','0');next.focus();};
   });
   };
+  dismissers.add(()=>hideCurrent?.());
   const container=plot.querySelector('.kpi-plot'),draw=chartRenderers.get(plot.dataset.chartContext);
   let lastWidth=0;
-  const resize=()=>{const width=Math.round(document.body.classList.contains('mobile-admin')?Math.max(240,container.clientWidth):Math.max(260,container.clientWidth));if(width===lastWidth)return;lastWidth=width;const template=document.createElement('template');template.innerHTML=draw(width);container.replaceChildren(template.content.querySelector('svg'));bindPoints();};
+  const resize=()=>{const width=Math.round(document.body.classList.contains('mobile-admin')?Math.max(240,container.clientWidth):Math.max(260,container.clientWidth));if(width===lastWidth)return;hideCurrent?.();lastWidth=width;const template=document.createElement('template');template.innerHTML=draw(width);container.replaceChildren(template.content.querySelector('svg'));bindPoints();};
   resize();
   const observer=new ResizeObserver(resize);observer.observe(container);chartObservers.set(plot.dataset.chartContext,observer);
  }
