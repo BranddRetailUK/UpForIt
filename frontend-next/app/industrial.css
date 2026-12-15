@@ -900,7 +900,15 @@ body :is(.cookie-banner, .signup-modal, .discover-card, .past-event, .account-pa
 .nye-group { color: var(--yellow); border-color: var(--yellow); cursor: pointer; }
 .nye-group:hover, .ticket-auth-links a:hover { background: white; color: #111; }
 .nye-event__tickets .ticket-selector__total { display: flex; flex-direction: row; justify-content: space-between; padding: 16px 0; }
-.nye-event__tickets .nye-saving { color: var(--yellow); margin: -5px 0 16px; text-align: center; font-size: 15px; font-weight: 700; }
+.nye-breakdown { padding: 12px 0; border-bottom: 1px solid #414141; font-size: 15px; font-weight: 600; }
+.nye-breakdown > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.nye-breakdown .nye-bonus { margin-top: 6px; color: var(--yellow); font-weight: 700; }
+.nye-event .nye-ticket-offer p { text-wrap: balance; margin: 6px 0 0; line-height: 1.3; }
+@media (max-width: 380px) {
+  .nye-breakdown { font-size: 14px; }
+  .nye-event__tickets .ticket-selector__total :is(span, strong) { font-size: 18px; }
+  .nye-event .nye-ticket-offer { padding-block: 10px; }
+}
 .ticket-auth-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ticket-auth-links a { flex: 1 1 auto; }
 .ticket-account-prompt { margin-top: 4px; padding: 16px; }

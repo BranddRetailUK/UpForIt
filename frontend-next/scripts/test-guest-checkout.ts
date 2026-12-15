@@ -33,7 +33,8 @@ async function main(){
   stripe.checkout.sessions.expire=(async(id:string)=>{const s=sessions.get(id);s.status='expired';s.url=null;return s;}) as any;
   const event=randomUUID(),tier=randomUUID();await db.query("INSERT INTO events(id,slug,title,venue_name,starts_at,ends_at,status,sales_open,merch_discount_enabled) VALUES($1,'nye-2026','Guest integration','Local',now()+interval '1 hour',now()+interval '1 day','published',true,true)",[event]);await db.query("INSERT INTO ticket_types(id,event_id,name,price_minor,max_per_order,is_active) VALUES($1,$2,'Admission',1000,10,true)",[tier,event]);
   const token=randomBytes(32).toString('hex'),cookie='upforit_guest_checkout='+token;
-  const body={idempotencyKey:randomUUID(),items:[{ticketTypeId:tier,quantity:4}],guest:{name:'Guest Buyer',email:'guest@example.invalid'},guestToken:token};
+  // A stale client sending three must still get four admissions for £30.
+  const body={idempotencyKey:randomUUID(),items:[{ticketTypeId:tier,quantity:3}],guest:{name:'Guest Buyer',email:'guest@example.invalid'},guestToken:token};
   function post(path:string,b:unknown,c='',origin='http://localhost:3000'){return new NextRequest('http://localhost:3000'+path,{method:'POST',headers:{origin,cookie:c,'content-type':'application/json'},body:JSON.stringify(b)});}
   function get(path:string,c=''){return new NextRequest('http://localhost:3000'+path,{headers:{cookie:c}});}
   assert.equal((await checkout(post('/api/tickets/checkout',body,'','https://evil.invalid'))).status,403);
@@ -41,6 +42,8 @@ async function main(){
   const source={version:1,source:'ig',medium:'paid_social',campaign:'nye-2026',landingPath:'/events/nye-2026',capturedAt:new Date().toISOString()};
   const sourceCookie='upforit_order_source='+encodeURIComponent(JSON.stringify(source));
   const first=await checkout(post('/api/tickets/checkout',body,sourceCookie));assert.equal(first.status,200,await first.clone().text());assert.match(first.headers.get('set-cookie')!,/HttpOnly/);const orderId=(await first.json()).orderId;
+  assert.deepEqual((await db.query('SELECT quantity,unit_price_minor FROM ticket_order_items WHERE order_id=$1 ORDER BY unit_price_minor DESC',[orderId])).rows,
+    [{quantity:3,unit_price_minor:1000},{quantity:1,unit_price_minor:0}]);
   const persisted=(await db.query('SELECT * FROM ticket_orders WHERE id=$1',[orderId])).rows[0];assert.equal(persisted.source_attribution,null);assert.equal(persisted.user_id,null);assert.equal(persisted.guest_name,'Guest Buyer');assert.equal(persisted.total_minor,3000);assert.equal((await db.query('SELECT * FROM users')).rowCount,0);
   assert.equal((await checkout(post('/api/tickets/checkout',body,cookie))).status,200);assert.equal(creations,1);
   assert.equal((await checkout(post('/api/tickets/checkout',{...body,guest:{...body.guest,email:'changed@example.invalid'}},cookie))).status,409);

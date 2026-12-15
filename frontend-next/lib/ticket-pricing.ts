@@ -1,3 +1,18 @@
+// Checkout counts admissions, including freebies. Complete a group only when
+// the next admission costs nothing, even for requests from an older page.
+export function checkoutAdmissions(eventSlug: string, quantity: number, maximum: number) {
+  return eventSlug === "nye-2026" && quantity % 4 === 3 && quantity < maximum
+    ? quantity + 1
+    : quantity;
+}
+
+export function stepAdmissions(eventSlug: string, quantity: number, maximum: number, step: 1 | -1) {
+  const next = Math.max(0, Math.min(maximum, quantity + step));
+  const completed = checkoutAdmissions(eventSlug, next, maximum);
+  // Removing a paid admission also removes its free companion.
+  return step === -1 && completed !== next ? next - 1 : completed;
+}
+
 /** Quantity always means admissions, including free tickets. Offer repeats per order. */
 export function ticketPrice(eventSlug: string, unitPriceMinor: number, quantity: number) {
   if (!Number.isSafeInteger(quantity) || quantity < 0 || !Number.isSafeInteger(unitPriceMinor) || unitPriceMinor < 0) {

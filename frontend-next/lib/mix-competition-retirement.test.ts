@@ -35,7 +35,7 @@ describe("retired NYE mix competition", () => {
     expect(selector).toContain('id="tickets"');
     expect(selector).toContain('Sign in or create an account before buying your ticket.');
     expect(selector).toContain('Continue as guest');
-    expect(selector).toContain('Add a fourth ticket free');
+    expect(selector).toContain('We automatically add 1 free ticket for every 3 you buy.');
     expect(page).toContain('Verify your account, buy your ticket while signed in, then enter your DJ name.');
     expect(page).toContain('Enter before 5pm on 31 December');
     expect(page).toContain('No need to buy again.');

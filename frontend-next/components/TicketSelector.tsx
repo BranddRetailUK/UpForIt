@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ticketPrice, ticketPriceLines } from "../lib/ticket-pricing";
+import { checkoutAdmissions, stepAdmissions, ticketPrice, ticketPriceLines } from "../lib/ticket-pricing";
 import { useEffect, useRef, useState } from "react";
 import { useMetaTracking } from "./MetaTrackingProvider";
 import TicketLaunchCountdown from "./TicketLaunchCountdown";
@@ -51,9 +51,11 @@ export default function TicketSelector({
   const activeTiers = tiers.filter((tier) => tier.active);
   const prices = activeTiers.map(tier => ticketPrice(eventSlug, tier.priceMinor, quantities[tier.id] ?? 0));
   const nye = eventSlug === "nye-2026";
+  const groupOffer = nye && activeTiers.some(t => Math.min(t.maxPerOrder, t.remaining ?? Infinity) >= 4);
   const count = prices.reduce((sum, price) => sum + price.quantity, 0);
   const free = prices.reduce((sum, price) => sum + price.freeQuantity, 0);
   const savings = prices.reduce((sum, price) => sum + price.discountMinor, 0);
+  const paid = count - free;
   const ticketCount = `${count} ticket${count === 1 ? "" : "s"}`;
   const guestNameRef = useRef<HTMLInputElement>(null);
   const total = prices.reduce((sum, price) => sum + price.totalMinor, 0);
@@ -75,7 +77,12 @@ export default function TicketSelector({
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(`tickets:${eventId}`) || "null");
-      if (saved?.quantities) setQuantities(Object.fromEntries(tiers.filter(t => t.active).map(t => [t.id, Math.max(0, Math.min(t.maxPerOrder, t.remaining ?? t.maxPerOrder, Number(saved.quantities[t.id]) || 0))])));
+      if (saved?.quantities) setQuantities(Object.fromEntries(tiers.filter(t => t.active).map(t => {
+        const maximum = Math.min(t.maxPerOrder, t.remaining ?? t.maxPerOrder);
+        const value = Number(saved.quantities[t.id]);
+        const quantity = Number.isSafeInteger(value) ? Math.max(0, Math.min(maximum, value)) : 0;
+        return [t.id, checkoutAdmissions(eventSlug, quantity, maximum)];
+      })));
       if (saved?.checkoutKey) checkoutKey.current = saved.checkoutKey;
     } catch {}
   }, [eventId]);
@@ -167,43 +174,49 @@ export default function TicketSelector({
     <section className="ticket-selector" id="tickets" aria-label="Select tickets">
       {eventSlug !== "nye-2026" ? <h2>Tickets</h2> : null}
       {nye ? (
-        <div className="nye-ticket-offer"><strong>£10 each{activeTiers.some(t => Math.min(t.maxPerOrder, t.remaining ?? Infinity) >= 4) && " · 4 for £30"}</strong></div>
+        <div className="nye-ticket-offer">
+          <strong>£10 each{groupOffer && " · 4 for £30"}</strong>
+          {groupOffer && <p>We automatically add 1 free ticket for every 3 you buy.</p>}
+        </div>
       ) : <TicketMerchPromoBanner compact />}
       <div className="ticket-tier-list">
         {tiers.map((tier) => {
           const maximum = Math.min(tier.maxPerOrder, tier.remaining ?? tier.maxPerOrder);
           const quantity = quantities[tier.id] ?? 0;
+          const displayedQuantity = groupOffer && tier.active
+            ? ticketPrice(eventSlug, tier.priceMinor, quantity).paidQuantity
+            : quantity;
           const status = tier.status === "sold_out"
             ? "Sold out"
             : null;
           return (
           <div className={`ticket-tier ticket-tier--${tier.status}${tier.active ? "" : " is-inactive"}${tier.status === "sold_out" ? " is-sold-out" : ""}${tier.status === "upcoming" ? " has-coming-soon" : ""}`} key={tier.id}>
             <span className="ticket-tier__copy">
-              <strong className="ticket-tier__name">{tier.name}</strong>
+              <strong className="ticket-tier__name">{groupOffer ? "Paid tickets" : tier.name}</strong>
               {status ? <small className="ticket-tier__status">{status}</small> : null}
             </span>
-            <strong className="ticket-tier__price">£{(tier.priceMinor / 100).toFixed(2)}</strong>
+            <strong className="ticket-tier__price">£{(tier.priceMinor / 100).toFixed(2)}{groupOffer && " each"}</strong>
             {tier.active ? (
-              <div className="ticket-tier__quantity" role="group" aria-label={`${tier.name} quantity`}>
+              <div className="ticket-tier__quantity" role="group" aria-label={`${groupOffer ? "paid ticket" : tier.name} quantity`}>
                 <button
                   type="button"
-                  aria-label={`Decrease ${tier.name} quantity`}
+                  aria-label={`Decrease ${groupOffer ? "paid ticket" : tier.name} quantity`}
                   disabled={busy || quantity === 0}
                   onClick={() => setQuantities((current) => ({
                     ...current,
-                    [tier.id]: Math.max(0, (current[tier.id] ?? 1) - 1)
+                    [tier.id]: stepAdmissions(eventSlug, current[tier.id] ?? 1, maximum, -1)
                   }))}
                 >
                   −
                 </button>
-                <output aria-live={nye ? "off" : "polite"} aria-label={`${tier.name} ticket count`}>{quantity}</output>
+                <output aria-live={nye ? "off" : "polite"} aria-label={`${groupOffer ? "Paid" : tier.name} ticket count`}>{displayedQuantity}</output>
                 <button
                   type="button"
-                  aria-label={`Increase ${tier.name} quantity`}
+                  aria-label={`Increase ${groupOffer ? "paid ticket" : tier.name} quantity`}
                   disabled={busy || quantity >= maximum}
                   onClick={() => setQuantities((current) => ({
                     ...current,
-                    [tier.id]: Math.min(maximum, (current[tier.id] ?? 1) + 1)
+                    [tier.id]: stepAdmissions(eventSlug, current[tier.id] ?? 1, maximum, 1)
                   }))}
                 >
                   +
@@ -213,7 +226,7 @@ export default function TicketSelector({
             {nye && tier.active && maximum >= 4 && quantity < 4 && (
               <button className="nye-group" type="button" disabled={busy}
                 onClick={() => setQuantities(current => ({ ...current, [tier.id]: 4 }))}>
-                {quantity === 3 ? "Add a fourth ticket free" : "Choose 4 for £30"}
+                Get 4 for £30
               </button>
             )}
             {tier.status === "upcoming" ? <span className="ticket-tier__coming-soon">Coming soon</span> : null}
@@ -222,8 +235,16 @@ export default function TicketSelector({
         })}
       </div>
       <div role="status" aria-atomic="true">
-        <div className="ticket-selector__total"><span>{nye ? ticketCount : "Total"}</span><strong>£{(total / 100).toFixed(2)}</strong></div>
-        {free > 0 && <p className="nye-saving">{count - free} paid + {free} free · You save £{savings / 100}</p>}
+        {free > 0 && (
+          <div className="nye-breakdown">
+            <div><span>{paid} paid tickets × £10</span><span>£{(total / 100).toFixed(2)}</span></div>
+            <div className="nye-bonus"><span>+ {free} free ticket{free === 1 ? "" : "s"}</span><span>You save £{savings / 100}</span></div>
+          </div>
+        )}
+        <div className="ticket-selector__total">
+          <span>{nye ? `${ticketCount} total` : "Total"}</span>
+          <strong>£{(total / 100).toFixed(2)}</strong>
+        </div>
       </div>
       {error ? <p className="form-message form-message--error" role="alert">{error}</p> : null}
       {finishedOrder && signedIn ? <p><Link href={`/account/orders/${finishedOrder}`}>View previous order</Link>. Choose “Start a new purchase” only if you want another order.</p> : null}

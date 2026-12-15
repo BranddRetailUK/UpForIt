@@ -11,7 +11,7 @@ import { assertSameOrigin, requestIp } from '../../../../lib/request';
 import { encryptJson } from '../../../../lib/security';
 import { assertTicketingEnabled, getStripe } from '../../../../lib/stripe';
 import { lockTicketTiersForCheckout } from '../../../../lib/ticket-tiers';
-import { ticketPriceLines } from '../../../../lib/ticket-pricing';
+import { checkoutAdmissions, ticketPriceLines } from '../../../../lib/ticket-pricing';
 import { parseGuestBuyer, parseTicketCheckout, TicketRequestError } from '../../../../lib/ticket-checkout-input';
 
 type Existing = { user_id: string | null; id: string; request_hash: string; status: string; stripe_checkout_url: string | null; checkout_payload: Stripe.Checkout.SessionCreateParams | null; created_at: Date };
@@ -62,7 +62,13 @@ export async function POST(request: NextRequest) {
         const pending = await client.query("SELECT id,user_id FROM ticket_orders WHERE ((user_id = $1) OR (user_id IS NULL AND guest_access_hash = $2)) AND status = 'pending'", [user?.id ?? null, accessHash]);
         if (pending.rowCount) throw new TicketRequestError(!pending.rows[0].user_id ? 'You already have an open guest checkout. Resume or cancel it below before starting another purchase.' : 'You already have an open checkout. Resume or cancel it from your account first.', 409, !pending.rows[0].user_id ? {pendingOrderId:pending.rows[0].id} : {});
         const { tiers } = await lockTicketTiersForCheckout(client, body.items);
-        const lines = body.items.flatMap((item, index) => ticketPriceLines(tiers[index].event_slug, tiers[index].name, tiers[index].price_minor, item.quantity).map(line => ({ ...line, tier: tiers[index] })));
+        const lines = body.items.flatMap((item, index) => {
+          const tier = tiers[index];
+          // NYE tiers are uncapped by the locked tier query. Respect the per-order limit.
+          const quantity = checkoutAdmissions(tier.event_slug, item.quantity, tier.max_per_order);
+          return ticketPriceLines(tier.event_slug, tier.name, tier.price_minor, quantity)
+            .map(line => ({ ...line, tier }));
+        });
         const total = lines.reduce((sum, line) => sum + line.unitPriceMinor * line.quantity, 0);
         if (tiers.some(tier => tier.currency !== 'gbp')) throw new TicketRequestError('These tickets are unavailable.', 409);
         const id = randomUUID();
