@@ -53,3 +53,14 @@ CREATE TABLE IF NOT EXISTS admin_sales_targets (
  event_id uuid PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
  target integer NOT NULL CHECK(target BETWEEN 1 AND 10000000)
 );
+
+CREATE TABLE IF NOT EXISTS admin_door_payments (
+ sale_id uuid PRIMARY KEY,
+ charge_id text UNIQUE NOT NULL,
+ operator_key text NOT NULL,
+ event_slug text NOT NULL,
+ tier text NOT NULL,
+ quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 10),
+ amount_minor integer NOT NULL CHECK (amount_minor > 0),
+ verified_at timestamptz NOT NULL DEFAULT now()
+);

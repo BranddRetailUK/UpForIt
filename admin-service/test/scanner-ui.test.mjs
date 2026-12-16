@@ -28,3 +28,24 @@ test('duplicate rejection requires acknowledgement; rehearsals are explicitly no
  await f.scan('used');assert.equal(f.element('result').className,'is-error');assert.equal(f.element('dismiss').hidden,false);assert.equal(f.timers.length,0);
  f.element('dismiss').onclick();await f.scan('future');assert.equal(f.element('result').className,'is-rehearsal');assert.match(f.element('result-detail').textContent,/Not admitted/);assert.equal(f.timers[0].ms,2000);
 });
+test('door sales pause scans, encode the group total, and require server confirmation',async()=>{
+ const f=await fixture([{verified:true,quantity:3,amount:4500}]);
+ f.run("globalThis.localStorage={setItem(){},removeItem(){}};globalThis.navigator={standalone:false};location.origin='https://example.org'");
+ for(const id of ['early','standard','late']) f.element(id).setAttribute=()=>{};
+ f.run('showSales()');
+ await f.scan('do-not-check-in');
+ assert.equal(f.requests.length,0);
+ f.element('standard').onclick();f.element('plus').onclick();f.element('plus').onclick();
+ f.element('pay').onclick();
+ const url=new URL(f.run('location.href'));
+ assert.equal(url.protocol,'payment:');
+ assert.equal(url.searchParams.get('amount'),'4500');
+ assert.equal(url.searchParams.get('currency'),'gbp');
+ assert.equal(url.searchParams.get('callback'),'https://example.org/scan?door=return');
+ assert.equal(f.element('result').hidden,true);
+ await f.element('verify-sale').onclick();
+ assert.equal(JSON.parse(url.searchParams.get('metadata')).ufi_sale,f.requests[0].saleId);
+ assert.equal(f.element('result').className,'is-paid');
+ assert.equal(f.element('result-detail').textContent,'£45 paid · Admit 3');
+ assert.equal(f.element('pay').disabled,true);
+});

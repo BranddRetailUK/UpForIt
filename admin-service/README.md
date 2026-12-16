@@ -120,3 +120,11 @@ The admin service creates admin_sales_targets on startup. A target is optional, 
 Commercial totals exclude simulated and authorised live tests. Paid order count and average use positive-price orders currently paid. Net revenue uses payment date and deducts refunds before fees. Ticket volume includes non-void free tickets. Checkout outcomes group positive-price attempts by creation date, including repeat attempts and later refunds. Recorded campaign information cannot prove causation.
 
 The UI loads /api/briefing, /api/report, /api/orders and /api/section behind the existing admin session checks. /api/dashboard and /api/kpis remain for compatibility. Validate with npm run check, npm test and scripts/integration-test.mjs on disposable localhost PostgreSQL.
+
+### NYE 2026 door sales
+
+On each compatible iPhone, sign into Payment for Stripe with the UPFORIT ticket account and enable Tap to Pay. Confirm the payment method and account before opening doors. In the production scanner, choose Door sales, select Early (£10), Standard (£15) or Late night (£20), adjust the group size (1–10) and tap the total. Staff choose the tier manually. Advance offers and online tickets are separate.
+
+Safari requests automatic return. From the installed Home Screen scanner switch back manually after payment. The scanner keeps a pending reference locally and checks again on return. Use one scanner tab per device. An external app redirect cannot approve entry. Only admit on the animated green confirmation, then press Next sale. If unconfirmed, use Check payment and resolve any uncertainty before retrying a charge. The check covers the most recent 100 charges in ten minutes. A lost confirmation response can show already recorded on retry. Escalate that to the door lead to avoid double admission.
+
+The existing production ADMIN Stripe key must match the app account. Each live captured card-present charge must match the unique sale reference, event, source, quantity, tier and GBP total. The scanner records verified payments once in admin_door_payments. These records are separate from QR admissions and advance sales reports and do not track subsequent refunds. Test the app handoff, metadata and return with an authorised physical iPhone payment before use.

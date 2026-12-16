@@ -67,7 +67,7 @@ async function scan(attempt) {
 $('manual').onsubmit = event => {event.preventDefault(); const code = new FormData(event.currentTarget).get('code').trim(); void scan({code, requestId: crypto.randomUUID()});};
 $('retry').onclick = () => {if (lastScan) {lock(false); void scan(lastScan);}};
 async function startCamera() {
-  if (controls || document.hidden || busy || !$('result').hidden) return;
+  if (selling || controls || document.hidden || busy || !$('result').hidden) return;
   const run = ++cameraRun; cameraFailed = false; $('camera').hidden = true;
   try {
     const reader = new ZXingBrowser.BrowserQRCodeReader();
@@ -82,10 +82,121 @@ async function startCamera() {
     if (run !== cameraRun) active.stop(); else controls = active;
   } catch {if (run === cameraRun) {stopCamera(); cameraFailed = true; result('Camera unavailable', 'error'); $('result-detail').textContent = 'Allow camera access or enter the ticket number.';}}
 }
+const tiers = {
+  early: {name: 'Early', pence: 1000},
+  standard: {name: 'Standard', pence: 1500},
+  late: {name: 'Late night', pence: 2000}
+};
+let selling = false, tier = null, people = 1;
+function updateSale() {
+  for (const key of Object.keys(tiers)) $(key).setAttribute('aria-pressed', String(key === tier));
+  $('people').textContent = String(people);
+  $('minus').disabled = people <= 1;
+  $('plus').disabled = people >= 10;
+  $('pay').disabled = !tier;
+  $('pay').textContent = tier ? `Tap to Pay · £${tiers[tier].pence * people / 100}` : 'Choose a price';
+}
+const saleKey = 'upforit.nye2026.pending';
+let pending = null, checking = false;
+function resetSale() {
+  pending = null;
+  localStorage.removeItem(saleKey);
+  tier = null;
+  people = 1;
+  $('sale-form').hidden = false;
+  $('handoff').hidden = true;
+  updateSale();
+}
+$('open-sales').onclick = async () => {
+  if (busy || selling || !$('result').hidden) return;
+  $('open-sales').disabled = true;
+  try {
+    const access = await api('/api/scanner/session');
+    if (!access.doorSales || busy || !$('result').hidden) return;
+    showSales();
+  } catch (error) {
+    if (error.status === 401) return location.reload();
+    if (!busy && $('result').hidden) result('Could not open door sales. Check your connection.');
+  } finally { $('open-sales').disabled = false; }
+};
+function showSales() {
+  selling = true;
+  stopCamera();
+  $('scan-panel').hidden = $('open-sales').hidden = true;
+  $('sales').hidden = false;
+  if (pending) {
+    $('sale-form').hidden = true;
+    $('handoff').hidden = false;
+    void verifySale();
+  } else resetSale();
+}
+async function verifySale() {
+  if (checking || !pending || !selling || document.hidden) return;
+  checking = true;
+  for (const id of ['verify-sale','new-sale','back-scan']) $(id).disabled = true;
+  const total = tiers[pending.tier].pence * pending.quantity;
+  const summary = `£${total / 100} · ${pending.quantity} × ${tiers[pending.tier].name}`;
+  $('sale-detail').textContent = summary + ' · Checking…';
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const data = await api('/api/scanner/door-payment', pending, 12000);
+      if (data.verified && data.quantity === pending.quantity && data.amount === total) {
+        resetSale();
+        result('Payment successful', 'paid');
+        $('result-detail').textContent = `£${total / 100} paid · Admit ${data.quantity}`;
+        $('dismiss').textContent = 'Next sale';
+        return;
+      }
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1300));
+    }
+    $('sale-detail').textContent = summary + ' · Unconfirmed. Do not admit or charge again until checked.';
+  } catch (error) {
+    $('sale-detail').textContent = error.status === 409 ? error.message : summary + ' · Unable to confirm. Do not admit. Check again.';
+  } finally {
+    checking = false;
+    for (const id of ['verify-sale','new-sale','back-scan']) $(id).disabled = false;
+  }
+}
+$('verify-sale').onclick = verifySale;
+$('back-scan').onclick = () => {
+  selling = false;
+  $('sales').hidden = true;
+  $('scan-panel').hidden = $('open-sales').hidden = false;
+  void startCamera();
+};
+for (const key of Object.keys(tiers)) $(key).onclick = () => { tier = key; updateSale(); };
+$('minus').onclick = () => { people = Math.max(1, people - 1); updateSale(); };
+$('plus').onclick = () => { people = Math.min(10, people + 1); updateSale(); };
+$('new-sale').onclick = () => {
+  if (!checking && confirm('Leave this payment check? Confirm its outcome before charging the same customer again.')) resetSale();
+};
+$('pay').onclick = () => {
+  if (!selling || !tier || $('sale-form').hidden) return;
+  const {name, pence} = tiers[tier];
+  const amount = pence * people;
+  const description = `UPFORIT NYE 2026 Door - ${name} x ${people}`;
+  pending = {saleId: crypto.randomUUID(), tier, quantity: people};
+  localStorage.setItem(saleKey, JSON.stringify(pending));
+  const query = new URLSearchParams({
+    amount: String(amount), currency: 'gbp', description, autoprocess: 'true',
+    metadata: JSON.stringify({ufi_sale: pending.saleId, event: 'nye-2026', source: 'door', tier, quantity: String(people)})
+  });
+  // A Home Screen app has a separate cookie store. Avoid sending its callback to Safari.
+  if (!navigator.standalone) {
+    query.set('callback', location.origin + '/scan?door=return');
+    query.set('auto_return','true');
+  }
+  // Keep iOS navigation in the tap gesture. A handoff is never proof of payment.
+  $('sale-form').hidden = true;
+  $('sale-detail').textContent = `${name} × ${people} · £${amount / 100} · Check payment`;
+  $('handoff').hidden = false;
+  location.href = 'payment://new?' + query.toString().replaceAll('+', '%20');
+};
 $('camera').onclick = () => void startCamera();
 window.addEventListener('pagehide', stopCamera);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopCamera();
+  else if (selling) void verifySale();
   else if (!$('scanner').hidden && !busy && $('result').hidden && !cameraFailed) void startCamera();
 });
 $('settings-content').append($('end-access'), $('management'));
@@ -94,8 +205,15 @@ async function session() {
     const data = await api('/api/scanner/session');
     $('identity').textContent = `${data.testing ? 'Testing scanner · test tickets only' : 'Live tickets'} · ${data.label}`;
     $('access').hidden = true; $('scanner').hidden = false; $('management').hidden = !data.admin; $('end-access').hidden = data.admin;
+    $('open-sales').hidden = !data.doorSales;
+    if (data.doorSales) {
+      // Never trust callback status, amount or charge IDs supplied by a redirect.
+      if (new URLSearchParams(location.search).has('door')) history.replaceState(null, '', '/scan');
+      pending = JSON.parse(localStorage.getItem(saleKey) || 'null');
+      if (pending && Object.hasOwn(tiers, pending.tier)) showSales();
+    }
     if (data.admin) await devices();
-    void startCamera();
+    if (!selling) void startCamera();
   } catch (error) {$('identity').textContent = 'Scanner access needed'; $('access').hidden = false; if (error.status !== 401) result(error.message);}
 }
 $('login').onsubmit = async event => {
