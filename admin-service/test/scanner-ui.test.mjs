@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../public/scanner.js',import.meta.url),'utf8');
 async function fixture(responses=[]){
  const elements=new Map(),timers=[],requests=[];let decode,now=10000;
- const element=id=>{if(!elements.has(id))elements.set(id,{hidden:['result','scanner','retry'].includes(id),textContent:'',className:'',append(){},focus(){},reset(){},querySelector(){return element('button');}});return elements.get(id);};
- const context=vm.createContext({document:{hidden:false,getElementById:element,querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){}},location:{hash:'',search:'',pathname:'/scan'},URLSearchParams,crypto:{randomUUID:()=>`request-${requests.length}`},AbortSignal,Date:class extends Date{static now(){return now;}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},ZXingBrowser:{BrowserQRCodeReader:class{async decodeFromConstraints(a,b,cb){decode=cb;return {stop(){}};}}},fetch:async(path,options)=>{if(path.endsWith('/session'))return {ok:true,json:async()=>({admin:false,label:'Test scanner'})};requests.push(JSON.parse(options.body));const response=responses.shift();if(response instanceof Error)throw response;return {ok:!response?.status,status:response?.status,json:async()=>response||{ok:true,ticket:{ticket_number:'UFI-T-010001'}}};}});
+ const element=id=>{if(!elements.has(id))elements.set(id,{hidden:['result','scanner','retry','manual'].includes(id),textContent:'',className:'',append(){},replaceChildren(){},setAttribute(k,v){this[k]=v;},focus(){},reset(){},querySelector(){return element('button');}});return elements.get(id);};
+ const context=vm.createContext({document:{hidden:false,getElementById:element,querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){},scrollTo(){}},setInterval(){},navigator:{},location:{hash:'',search:'',pathname:'/scan'},URLSearchParams,crypto:{randomUUID:()=>`request-${requests.length}`},AbortSignal,Date:class extends Date{static now(){return now;}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},ZXingBrowser:{BrowserQRCodeReader:class{async decodeFromConstraints(a,b,cb){decode=cb;return {stop(){}};}}},fetch:async(path,options)=>{if(path.endsWith('/stats'))return {ok:true,json:async()=>({updated:new Date().toISOString(),total:5,scanned:2,sold:3,recent:[]})};if(path.endsWith('/session'))return {ok:true,json:async()=>({admin:false,label:'Test scanner'})};requests.push(JSON.parse(options.body));const response=responses.shift();if(response instanceof Error)throw response;return {ok:!response?.status,status:response?.status,json:async()=>response||{ok:true,ticket:{ticket_number:'UFI-T-010001'}}};}});
  vm.runInContext(source,context);await new Promise(setImmediate);
  return {element,requests,timers,scan:code=>{decode({getText:()=>code});return new Promise(setImmediate);},tick:ms=>{now+=ms;},run:code=>vm.runInContext(code,context)};
 }
@@ -48,4 +48,23 @@ test('door sales pause scans, encode the group total, and require server confirm
  assert.equal(f.element('result').className,'is-paid');
  assert.equal(f.element('result-detail').textContent,'£45 paid · Admit 3');
  assert.equal(f.element('pay').disabled,true);
+});
+test('stats and manual mode pause the camera, and Scan resumes it',async()=>{
+ const f=await fixture();
+ f.element('open-stats').onclick();
+ await f.scan('held-while-reviewing');
+ assert.equal(f.requests.length,0);
+ assert.equal(f.element('headcount').textContent,5);
+ assert.equal(f.element('stats').hidden,false);
+ f.element('back-scan').onclick();await new Promise(setImmediate);
+ f.element('manual-toggle').onclick();await f.scan('held-while-typing');
+ assert.equal(f.requests.length,0);
+ f.element('manual-toggle').onclick();await new Promise(setImmediate);
+ await f.scan('next');assert.equal(f.requests.length,1);
+});
+test('a duplicate shows an explicit refusal and UK check-in time',async()=>{
+ const f=await fixture([{status:409,ticket:{status:'checked_in',ticket_number:'UFI-T-010001',checked_in_at:'2026-12-31T22:16:00Z'}}]);
+ await f.scan('duplicate');
+ assert.equal(f.element('result-title').textContent,'Already admitted');
+ assert.match(f.element('result-detail').textContent,/22:16:00 UK time · Do not admit again/);
 });

@@ -1,3 +1,4 @@
+import {scannerStats} from './scanner-stats.mjs';
 import {doorEnabled,verifyDoor} from './door-payments.mjs';
 import {adTowns} from './ad-towns.mjs';
 import {businessRange,preceding} from './reporting-range.mjs';
@@ -77,11 +78,15 @@ const server=createServer(async(req,res)=>{
    const activated=await activateScanner(db,await body(req),req.headers['user-agent']);
    res.setHeader('Set-Cookie',scannerCookie(activated.token,activated.expires,production));return json(res,200,{ok:true});
   }
-  if(['/api/scanner/session','/api/scanner/door-payment','/api/scanner/check-in','/api/scanner/logout'].includes(p)){
+  if(['/api/scanner/session','/api/scanner/stats','/api/scanner/door-payment','/api/scanner/check-in','/api/scanner/logout'].includes(p)){
    let principal;
    try{const u=await admin(req);principal={userId:u.id,scannerSessionId:null,deviceLabel:u.display_name};}
    catch(error){if(error.status!==401)throw error;principal=await scannerPrincipal(db,req);if(!principal)throw error;}
    if(p==='/api/scanner/session'&&req.method==='GET')return json(res,200,{label:principal.deviceLabel,admin:!!principal.userId,doorSales:doorEnabled(),testing:process.env.APP_ENV==='testing'});
+   if(p==='/api/scanner/stats'&&req.method==='GET'){
+    if(!await rate('scanner-stats:'+(principal.scannerSessionId||principal.userId),90,1))throw httpError(429,'Please wait before refreshing.');
+    return json(res,200,await scannerStats(db,principal));
+   }
    if(p==='/api/scanner/door-payment'&&req.method==='POST'){
     if(!doorEnabled())throw httpError(503,'Live door payments unavailable.');
     if(!await rate('door:'+(principal.scannerSessionId||principal.userId),60,1))throw httpError(429,'Please wait before checking again.');

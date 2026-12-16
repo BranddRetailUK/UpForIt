@@ -14,10 +14,14 @@ async function api(path, body, timeout = 20000) {
 }
 function result(text, kind = 'error', ticket, uncertain = false) {
   clearTimeout(resultTimer);
+  if (kind !== 'rehearsal') tone(kind === 'success' || kind === 'paid');
   const box = $('result'); box.hidden = false; box.className = `is-${kind}`;
   $('result-title').textContent = text;
   $('result-detail').textContent = ticket?.ticket_number || '';
-  if (ticket?.checked_in_at && kind === 'error') $('result-detail').textContent += ` · Checked in ${new Date(ticket.checked_in_at).toLocaleTimeString('en-GB')}`;
+  if (ticket?.status === 'checked_in' && kind === 'error') {
+    $('result-title').textContent = 'Already admitted';
+    $('result-detail').textContent = ticket.ticket_number+' · '+london(ticket.checked_in_at)+' UK time · Do not admit again';
+  }
   if (ticket?.ticket_number) $('ticket-number').textContent = ticket.ticket_number;
   $('retry').hidden = !uncertain;
   $('dismiss').textContent = $('scanner').hidden ? 'Continue' : 'Scan next ticket';
@@ -36,11 +40,14 @@ function dismissResult() {
 }
 $('dismiss').onclick = dismissResult;
 function stopCamera() {
+  $('torch').hidden = true;
+  $('torch').setAttribute('aria-pressed','false');
+  $('torch').textContent = 'Torch';
   cameraRun++; controls?.stop(); controls = null;
   $('camera').hidden = false; $('camera').textContent = 'Start camera';
 }
 async function scan(attempt) {
-  if (busy) return;
+  if (busy || tab !== 'scan' || !$('result').hidden) return;
   lock(true); $('result').hidden = true; $('retry').hidden = true;
   $('ticket-number').textContent = /^UFI-T-/i.test(attempt.code) ? attempt.code.toUpperCase() : '—';
   try {
@@ -50,6 +57,8 @@ async function scan(attempt) {
     if (data.validationOnly) $('result-detail').textContent += ' · Not admitted';
     $('scan-state').textContent = data.validationOnly ? 'Rehearsal' : 'Checked in';
     $('manual').reset();
+    if (!$('manual').hidden) manualEntry(false);
+    if (!data.validationOnly) void refreshStats();
     resultTimer = setTimeout(dismissResult, 2000);
   } catch (error) {
     $('scan-state').textContent = 'Scan paused';
@@ -64,10 +73,12 @@ async function scan(attempt) {
     }
   }
 }
-$('manual').onsubmit = event => {event.preventDefault(); const code = new FormData(event.currentTarget).get('code').trim(); void scan({code, requestId: crypto.randomUUID()});};
-$('retry').onclick = () => {if (lastScan) {lock(false); void scan(lastScan);}};
+$('manual').onsubmit = event => {event.preventDefault(); let code = new FormData(event.currentTarget).get('code').trim(); if (/^[0-9]{1,12}$/.test(code)) code='UFI-T-'+code.padStart(6,'0'); void scan({code, requestId: crypto.randomUUID()});};
+$('retry').onclick = () => {if (lastScan) {lock(false); $('result').hidden = true; void scan(lastScan);}};
 async function startCamera() {
-  if (selling || controls || document.hidden || busy || !$('result').hidden) return;
+  if (tab !== 'scan' || !$('manual').hidden || $('scanner').hidden || controls || document.hidden || busy || !$('result').hidden) return;
+  $('camera-help').hidden = true;
+  $('scan-state').textContent = 'Starting camera…';
   const run = ++cameraRun; cameraFailed = false; $('camera').hidden = true;
   try {
     const reader = new ZXingBrowser.BrowserQRCodeReader();
@@ -76,24 +87,162 @@ async function startCamera() {
       const code = decoded.getText(), now = Date.now();
       const held = code === lastDecodedCode && now - lastDetectedAt < 900;
       lastDecodedCode = code; lastDetectedAt = now;
-      if (busy || !$('result').hidden || held) return;
+      if (busy || !$('result').hidden || $('settings').open || held) return;
       void scan({code, requestId: crypto.randomUUID()});
     });
-    if (run !== cameraRun) active.stop(); else controls = active;
-  } catch {if (run === cameraRun) {stopCamera(); cameraFailed = true; result('Camera unavailable', 'error'); $('result-detail').textContent = 'Allow camera access or enter the ticket number.';}}
+    if (run !== cameraRun) active.stop();
+    else {
+      controls = active;
+      $('scan-state').textContent = 'Ready to scan';
+      $('torch').hidden = !videoTrack()?.getCapabilities?.().torch;
+    }
+  } catch {if (run === cameraRun) {stopCamera(); cameraFailed = true; $('camera-help').hidden = false; $('scan-state').textContent = 'Camera unavailable'; $('camera').textContent = 'Retry camera';}}
 }
 const tiers = {
   early: {name: 'Early', pence: 1000},
   standard: {name: 'Standard', pence: 1500},
   late: {name: 'Late night', pence: 2000}
 };
+let tab = 'scan', snapshot = null, refreshing = false, refreshAgain = false;
+let soundContext, audible = false;
+const london = value => new Date(value).toLocaleTimeString('en-GB',{timeZone:'Europe/London'});
+const pounds = pence => '£' + (pence/100).toFixed(2);
+function tone(ok) {
+  if (!audible || !soundContext) return;
+  try {
+    const ctx = soundContext;
+    if (ctx.state !== 'running') void ctx.resume().catch(()=>{});
+    for (const [i,freq] of (ok ? [740,1100] : [210,145]).entries()) {
+      const osc=ctx.createOscillator(), volume=ctx.createGain(), start=ctx.currentTime+i*0.14;
+      osc.type=ok?'sine':'triangle';
+      osc.frequency.value=freq;
+      volume.gain.setValueAtTime(0.001,start);
+      volume.gain.exponentialRampToValueAtTime(0.28,start+0.01);
+      volume.gain.exponentialRampToValueAtTime(0.001,start+0.14);
+      osc.connect(volume).connect(ctx.destination);
+      osc.start(start); osc.stop(start+0.15);
+    }
+  } catch { /* Visual feedback is always available. */ }
+}
+$('sound').onclick = async () => {
+  try {
+    soundContext ??= new (window.AudioContext || window.webkitAudioContext)();
+    await soundContext.resume();
+    audible = !audible;
+    $('sound').setAttribute('aria-pressed',String(audible));
+    $('sound').textContent = audible ? 'Sound on' : 'Sound off';
+    if (audible) tone(true);
+  } catch { $('sound').textContent = 'No sound'; }
+};
+function videoTrack() { return $('video').srcObject?.getVideoTracks?.()[0]; }
+$('torch').onclick = async () => {
+  const track = videoTrack(), enabled = $('torch').getAttribute('aria-pressed') !== 'true';
+  try {
+    await track.applyConstraints({advanced:[{torch:enabled}]});
+    if (track === videoTrack()) {
+      $('torch').setAttribute('aria-pressed',String(enabled));
+      $('torch').textContent = enabled ? 'Torch on' : 'Torch';
+    }
+  } catch { $('torch').hidden = true; }
+};
+function manualEntry(open) {
+  $('manual').hidden = !open;
+  $('manual-toggle').setAttribute('aria-expanded', String(open));
+  $('manual-toggle').textContent = open ? 'Back to camera' : 'Enter ticket number';
+  $('finder').hidden = open;
+  $('camera-help').hidden = true;
+  if (open) { stopCamera(); $('ticket-code').focus(); }
+  else void startCamera();
+}
+$('manual-toggle').onclick = () => { if (!busy) manualEntry($('manual').hidden); };
+function selectTab(name) {
+  tab = name;
+  selling = name === 'sell';
+  $('settings').open = false;
+  $('scan-panel').hidden = name !== 'scan';
+  $('sales').hidden = !selling;
+  $('stats').hidden = name !== 'stats';
+  for (const [id,value] of [['back-scan','scan'],['open-sales','sell'],['open-stats','stats']])
+    $(id).setAttribute('aria-current',name === value ? 'page' : 'false');
+  if (name !== 'scan') stopCamera();
+  window.scrollTo(0,0);
+}
+function canMove() { return !busy && !checking && $('result').hidden && !$('open-sales').disabled; }
+$('open-stats').onclick = () => {
+  if (!canMove()) return;
+  selectTab('stats');
+  void refreshStats();
+};
+function metric(left,right) {
+  const row=document.createElement('div'), value=document.createElement('strong');
+  row.className='door-row'; value.textContent=right; row.append(left,value); return row;
+}
+function reportRows(data) {
+  const r=data.report;
+  return [
+    ['Advance sales',r.advance],['Door sales ('+r.payments+' payments)',r.door],
+    ...r.tiers.map(t=>[tiers[t.tier].name+' × '+t.people,t.amount]),
+    ['Combined sales',r.advance+r.door]
+  ];
+}
+function connection(label,state) {
+  $('network').textContent=label;
+  $('network').className=state;
+  $('download').disabled=state!=='online';
+  $('pay').disabled=!tier || state!=='online';
+}
+function renderStats(data) {
+  snapshot=data;
+  $('attendance').textContent=$('headcount').textContent=data.total;
+  $('advance-count').textContent=data.scanned;
+  $('door-count').textContent=data.sold;
+  $('updated').textContent='Updated '+london(data.updated)+' UK time';
+  $('report').hidden=!data.report;
+  $('totals').replaceChildren(...(data.report?reportRows(data).map(([label,n])=>metric(label,pounds(n))):[]));
+  $('activity').replaceChildren(...data.recent.map(r=>metric(london(r.at),r.label+(r.people>1?' · '+r.people+' people':'')+(r.amount==null?'':' · '+pounds(r.amount)))));
+  if (!data.recent.length) $('activity').textContent='No admissions yet.';
+}
+async function refreshStats() {
+  if ($('scanner').hidden || document.hidden) return;
+  if (refreshing) { refreshAgain=true; return; }
+  refreshing=true;
+  try {
+    const data=await api('/api/scanner/stats',undefined,7000);
+    renderStats(data);
+    connection('Online','online');
+  } catch (error) {
+    if (error.status===401) { location.reload(); return; }
+    connection(navigator.onLine===false?'Offline':'No update','offline');
+    $('updated').textContent=snapshot?'Last update '+london(snapshot.updated)+' · totals may be stale':'No live figures. Try refreshing.';
+  } finally {
+    refreshing=false;
+    if (refreshAgain) { refreshAgain=false; void refreshStats(); }
+  }
+}
+$('refresh').onclick=refreshStats;
+$('download').onclick=()=>{
+  if (!snapshot?.report || $('download').disabled) return;
+  const rows=[['NYE 2026','As of UTC',snapshot.updated],['Admissions','People'],['Advance scans',snapshot.scanned],
+    ['Verified door entries',snapshot.sold],['Total admitted',snapshot.total],['Sales','GBP'],
+    ...reportRows(snapshot).map(([name,n])=>[name,(n/100).toFixed(2)]),
+    ['Advance after recorded refunds. Door gross. Fees and later door refunds excluded.']];
+  const url=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a'); link.href=url; link.download='UPFORIT-NYE-2026-door-report.csv';
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+};
+window.addEventListener('offline',()=>connection('Offline','offline'));
+window.addEventListener('online',refreshStats);
+window.addEventListener('pageshow',event=>{if(event.persisted){void refreshStats();if(selling)void verifySale();else void startCamera();}});
+setInterval(refreshStats,12000);
+
 let selling = false, tier = null, people = 1;
 function updateSale() {
   for (const key of Object.keys(tiers)) $(key).setAttribute('aria-pressed', String(key === tier));
   $('people').textContent = String(people);
   $('minus').disabled = people <= 1;
   $('plus').disabled = people >= 10;
-  $('pay').disabled = !tier;
+  $('pay').disabled = !tier || $('network').className !== 'online';
   $('pay').textContent = tier ? `Tap to Pay · £${tiers[tier].pence * people / 100}` : 'Choose a price';
 }
 const saleKey = 'upforit.nye2026.pending';
@@ -108,7 +257,7 @@ function resetSale() {
   updateSale();
 }
 $('open-sales').onclick = async () => {
-  if (busy || selling || !$('result').hidden) return;
+  if (!canMove() || selling) return;
   $('open-sales').disabled = true;
   try {
     const access = await api('/api/scanner/session');
@@ -120,10 +269,7 @@ $('open-sales').onclick = async () => {
   } finally { $('open-sales').disabled = false; }
 };
 function showSales() {
-  selling = true;
-  stopCamera();
-  $('scan-panel').hidden = $('open-sales').hidden = true;
-  $('sales').hidden = false;
+  selectTab('sell');
   if (pending) {
     $('sale-form').hidden = true;
     $('handoff').hidden = false;
@@ -142,6 +288,7 @@ async function verifySale() {
       const data = await api('/api/scanner/door-payment', pending, 12000);
       if (data.verified && data.quantity === pending.quantity && data.amount === total) {
         resetSale();
+        void refreshStats();
         result('Payment successful', 'paid');
         $('result-detail').textContent = `£${total / 100} paid · Admit ${data.quantity}`;
         $('dismiss').textContent = 'Next sale';
@@ -159,10 +306,9 @@ async function verifySale() {
 }
 $('verify-sale').onclick = verifySale;
 $('back-scan').onclick = () => {
-  selling = false;
-  $('sales').hidden = true;
-  $('scan-panel').hidden = $('open-sales').hidden = false;
-  void startCamera();
+  if (!canMove() || (tab === 'scan' && controls)) return;
+  selectTab('scan');
+  manualEntry(false);
 };
 for (const key of Object.keys(tiers)) $(key).onclick = () => { tier = key; updateSale(); };
 $('minus').onclick = () => { people = Math.max(1, people - 1); updateSale(); };
@@ -171,7 +317,7 @@ $('new-sale').onclick = () => {
   if (!checking && confirm('Leave this payment check? Confirm its outcome before charging the same customer again.')) resetSale();
 };
 $('pay').onclick = () => {
-  if (!selling || !tier || $('sale-form').hidden) return;
+  if ($('pay').disabled || !selling || !tier || $('sale-form').hidden) return;
   const {name, pence} = tiers[tier];
   const amount = pence * people;
   const description = `UPFORIT NYE 2026 Door - ${name} x ${people}`;
@@ -195,7 +341,11 @@ $('pay').onclick = () => {
 $('camera').onclick = () => void startCamera();
 window.addEventListener('pagehide', stopCamera);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopCamera();
+  if (!document.hidden) void refreshStats();
+  if (document.hidden) {
+    stopCamera();
+    if ($('result').className === 'is-paid') $('result').hidden = true;
+  }
   else if (selling) void verifySale();
   else if (!$('scanner').hidden && !busy && $('result').hidden && !cameraFailed) void startCamera();
 });
@@ -206,13 +356,14 @@ async function session() {
     $('identity').textContent = `${data.testing ? 'Testing scanner · test tickets only' : 'Live tickets'} · ${data.label}`;
     $('access').hidden = true; $('scanner').hidden = false; $('management').hidden = !data.admin; $('end-access').hidden = data.admin;
     $('open-sales').hidden = !data.doorSales;
+    void refreshStats();
     if (data.doorSales) {
       // Never trust callback status, amount or charge IDs supplied by a redirect.
       if (new URLSearchParams(location.search).has('door')) history.replaceState(null, '', '/scan');
       pending = JSON.parse(localStorage.getItem(saleKey) || 'null');
       if (pending && Object.hasOwn(tiers, pending.tier)) showSales();
     }
-    if (data.admin) await devices();
+    if (data.admin) void devices().catch(() => { $('devices').textContent = 'Device list unavailable.'; });
     if (!selling) void startCamera();
   } catch (error) {$('identity').textContent = 'Scanner access needed'; $('access').hidden = false; if (error.status !== 401) result(error.message);}
 }

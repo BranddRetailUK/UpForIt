@@ -3,17 +3,24 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111111"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="UpForIt SCANNER"><link rel="manifest" href="/scanner.webmanifest"><link rel="apple-touch-icon" href="/assets/scanner-icon-180.png"><link rel="icon" href="/assets/scanner-icon-192.png"><meta name="robots" content="noindex,nofollow"><title>UpForIt SCANNER</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/scanner.css"></head>
 <body><main class="scanner-shell">
 <header><div class="brand"><img class="logo" src="/assets/logo.png" alt="UpForIt"><span>SCANNER</span></div><details id="settings"><summary aria-label="Scanner settings">•••</summary><div class="settings-panel"><p id="identity">Checking access…</p><div id="settings-content"></div></div></details></header>
-<section id="access" hidden><p>Door staff: ask for a scanner access QR. Administrators can sign in below.</p><form id="login" class="scanner-form"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="button primary">Sign in</button></form></section>
+<section id="access" hidden><h1>Scanner sign in</h1><p>Door staff can use a scanner access QR from an admin.</p><form id="login" class="scanner-form"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="button primary">Sign in as admin</button></form></section>
 <section id="activation" hidden><h2>Activate this scanner</h2><form id="activate" class="scanner-form"><label>Device label (optional)<input name="label" maxlength="60" placeholder="Front door iPhone"></label><button class="button primary">Start scanning</button></form></section>
 <section id="scanner" hidden>
-<button id="open-sales" class="button primary" hidden>Door sales</button>
+<div class="live-bar"><span id="network" role="status">Connecting</span><strong>NYE · <span id="attendance">—</span> admitted</strong></div>
+<nav class="scan-tabs" aria-label="Door tools">
+<button id="back-scan" aria-current="page" aria-controls="scan-panel"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5m0-3h18"/></svg>Scan</button>
+<button id="open-sales" aria-controls="sales" hidden><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Sell</button>
+<button id="open-stats" aria-controls="stats"><svg viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>Stats</button>
+</nav>
 <div id="scan-panel">
-<div class="viewfinder"><video id="video" muted playsinline autoplay aria-label="Scan QR code with camera"></video><div class="scan-guide" aria-hidden="true"></div><button id="camera" class="camera-button" type="button">Start camera</button><span id="scan-state" role="status">Ready to scan</span></div>
-<p id="ticket-number" aria-live="polite">—</p>
-<details class="manual-entry"><summary>Enter ticket number</summary><form id="manual" class="scanner-form"><label class="sr-only" for="ticket-code">Ticket number</label><input id="ticket-code" name="code" placeholder="UFI-T-010001" autocomplete="off" required maxlength="200"><button class="button" type="submit">Check in</button></form></details>
+<div id="finder" class="viewfinder"><button id="torch" aria-pressed="false" class="button" hidden>Torch</button><video id="video" muted playsinline autoplay aria-label="Scan QR code with camera"></video><div class="scan-guide" aria-hidden="true"></div><button id="camera" class="camera-button" type="button">Start camera</button><span id="scan-state" role="status">Ready to scan</span></div>
+<p id="camera-help" hidden>Allow camera access in Settings, then try again or enter the ticket number below.</p>
+<div class="scan-tools"><button id="manual-toggle" class="button" aria-expanded="false" aria-controls="manual">Enter ticket number</button><button id="sound" class="button" aria-pressed="false">Sound off</button></div>
+<form id="manual" hidden class="scanner-form"><label class="sr-only" for="ticket-code">Ticket number</label><input id="ticket-code" name="code" placeholder="Number or UFI-T-010001" inputmode="numeric" autocomplete="off" required maxlength="200"><button class="button" type="submit">Check in</button></form>
+<p id="ticket-number" aria-live="polite"></p>
 </div>
 <section id="sales" hidden>
-<button id="back-scan" class="button">‹ Scan tickets</button>
+
 <h2>NYE · Door sales</h2>
 <div id="sale-form">
 <div class="price-grid" role="group" aria-label="Price per person">
@@ -30,7 +37,17 @@
 <button class="button primary" id="verify-sale">Check payment</button>
 <button class="button" id="new-sale">New sale</button>
 </div>
-<p>Use Tap to Pay in Payment for Stripe. Check the UPFORIT account and total before taking payment. Return here for confirmation. Door sales don’t issue QR tickets or update scan counts.</p>
+<p>Use Tap to Pay in Payment for Stripe. Check the UPFORIT account and total before taking payment. Return here for confirmation. Verified payments count towards attendance.</p>
+</section>
+<section id="stats" hidden>
+<h2>NYE 2026 <button class="button" id="refresh">Refresh</button></h2>
+<p id="updated">Loading admissions…</p>
+<div class="counts"><div>Admitted<strong id="headcount">—</strong></div><div>Scanned<strong id="advance-count">—</strong></div><div>Door<strong id="door-count">—</strong></div></div>
+<p>Includes verified door groups. Exits aren’t tracked.</p>
+<section id="report" hidden><h3>Sales report</h3><div id="totals"></div>
+<p>Advance sales include recorded refunds. Door sales are gross. Fees and later door refunds aren’t deducted.</p>
+<button id="download" class="button">Download end-of-night CSV</button></section>
+<h3>Recent scans &amp; payments</h3><div id="activity"></div>
 </section>
 <button id="end-access" class="button ghost" type="button" hidden>End scanner access</button></section>
 <div id="result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden><div class="result-content"><svg class="result-symbol" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><path class="tick" d="M32 61 L51 80 L88 41"/><path class="cross" d="M40 40 L80 80 M80 40 L40 80"/></svg><strong id="result-title"></strong><p id="result-detail"></p><button id="retry" class="button" type="button" hidden>Confirm scan</button><button id="dismiss" class="button" type="button">Scan next ticket</button></div></div>

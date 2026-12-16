@@ -60,8 +60,17 @@ try{
  const otherEvent=await fixture();assert.equal((await scan(otherEvent,randomUUID(),deviceCookie)).status,200);
  assert.equal((await request('/api/scanner/devices',undefined,deviceCookie)).status,401);
  const device=(await db.query('SELECT id FROM scanner_sessions WHERE enrolment_id=$1',[enrolId])).rows[0];
+ await db.query("UPDATE events SET slug='nye-2026' WHERE id=$1",[first.event]);
+ await db.query("INSERT INTO admin_door_payments(sale_id,charge_id,operator_key,event_slug,tier,quantity,amount_minor) VALUES($1,'ch_local','local','nye-2026','standard',3,4500)",[randomUUID()]);
+ assert.equal((await request('/api/scanner/stats',undefined,'')).status,401);
+ const stats=await(await request('/api/scanner/stats')).json();
+ assert.deepEqual([stats.total,stats.scanned,stats.sold,stats.report.advance,stats.report.door,stats.report.payments],[4,1,3,1000,4500,1]);
+ assert.equal(stats.recent.length,2);
+ const staff=await(await request('/api/scanner/stats',undefined,deviceCookie)).json();
+ assert.equal(staff.total,4);assert.equal(staff.report,undefined);assert.ok(staff.recent.every(x=>!('amount' in x)));
  assert.equal((await request('/api/scanner/revoke',{id:device.id})).status,200);
  assert.equal((await scan(await fixture(),randomUUID(),deviceCookie)).status,401);
+ assert.equal((await request('/api/scanner/stats',undefined,deviceCookie)).status,401);
  assert.equal((await request('/api/scanner/enrol',{sessionId:device.id})).status,200);
  const html=await(await fetch(origin+'/scan')).text();assert.ok(!html.includes('<select'));assert.ok(html.includes('Scan QR code'));
  assert.equal((await fetch(origin+'/vendor/zxing-browser.min.js')).status,200);

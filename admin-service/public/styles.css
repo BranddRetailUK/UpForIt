@@ -184,3 +184,24 @@ button.metric:hover{border-color:var(--yellow)}
 .town-list>div{position:sticky;top:0;background:var(--panel);color:#bbb}
 .town-list :is(li,div)>:last-child{text-align:right}
 .town-list .local-town{color:var(--yellow)}
+
+/* The same sign-in panel is used by the dashboard and the mobile admin. */
+.admin-login{display:grid;place-items:center;min-height:100dvh;padding:max(28px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));background:var(--bg)}
+.sign-in-shell{width:min(100%,420px);margin:auto}
+.sign-in-shell header{display:flex;align-items:center;justify-content:space-between;margin:0 4px 24px}
+.sign-in-shell header img{width:155px;height:auto}
+.sign-in-shell header span{font:15px "Archivo Black",sans-serif;color:var(--yellow);letter-spacing:2px}
+.admin-login .login-form.panel{width:100%;max-width:none;padding:clamp(20px,5vw,32px);border:1px solid var(--line);border-radius:18px;background:var(--panel);margin:0}
+.admin-login h1{font-size:32px;line-height:1.1;letter-spacing:-1.3px;margin:0}
+.admin-login .field{font-size:14px;display:block}
+.admin-login input{display:block;background:#151515;color:var(--white);font-size:16px;width:100%;height:50px;border:1px solid #494949;border-radius:10px;padding:0 14px}
+.admin-login input:focus{outline:2px solid var(--yellow);outline-offset:2px}
+.admin-login .password-wrap,.admin-login .field>input{margin-top:9px}
+.admin-login .password-wrap input{padding-right:50px}
+.admin-login .password-wrap button{width:44px;height:44px;top:3px;right:3px}
+.admin-login .login-options{justify-content:flex-end;margin:-10px 0 18px}
+.admin-login .text-link{font-size:14px;min-height:36px}
+.admin-login .button.primary{height:52px;font-size:16px;border-radius:10px}
+.admin-login .form-message:empty{display:none}
+.scanner-link{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;margin-top:14px;color:var(--white);font-size:14px}
+.scanner-link svg{width:18px;color:var(--yellow)}
