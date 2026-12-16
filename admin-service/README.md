@@ -131,6 +131,6 @@ The existing production ADMIN Stripe key must match the app account. Each live c
 
 ### Door dashboard
 
-Safari and the standalone SCANNER manifest both use /scan. Use Scan to read a QR or enter the full ticket number or just its digits. Enable sound with a tap each session. Torch appears when supported by the active camera. Manual entry, Sell and Stats pause the camera. Network failures never authorise admission.
+Safari and the standalone SCANNER manifest both use /scan. Use Scan to read a QR or enter the full ticket number or just its digits. Scan and payment tones are enabled automatically. If iOS blocks playback, tap anywhere in the scanner before the first guest. Torch appears when supported by the active camera. Manual entry, Sell and Stats pause the camera. Network failures never authorise admission.
 
 Stats refresh every 12 seconds while visible and after successful admissions. NYE totals count recorded advance check-ins and the people in verified door payments. They exclude simulated and admin test orders and do not deduct exits. Scanning continues to accept all eligible events independently. Recent activity shows the latest 20 successful NYE admissions or groups. Only an authenticated admin can see the sales figures and download a CSV snapshot. At close, resolve outstanding payment checks, refresh Stats and download the report. It is a sales summary before fees, not a Stripe payout statement.

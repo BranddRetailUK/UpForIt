@@ -15,7 +15,7 @@
 <div id="scan-panel">
 <div id="finder" class="viewfinder"><button id="torch" aria-pressed="false" class="button" hidden>Torch</button><video id="video" muted playsinline autoplay aria-label="Scan QR code with camera"></video><div class="scan-guide" aria-hidden="true"></div><button id="camera" class="camera-button" type="button">Start camera</button><span id="scan-state" role="status">Ready to scan</span></div>
 <p id="camera-help" hidden>Allow camera access in Settings, then try again or enter the ticket number below.</p>
-<div class="scan-tools"><button id="manual-toggle" class="button" aria-expanded="false" aria-controls="manual">Enter ticket number</button><button id="sound" class="button" aria-pressed="false">Sound off</button></div>
+<div class="scan-tools"><button id="manual-toggle" class="button" aria-expanded="false" aria-controls="manual">Enter ticket number</button></div>
 <form id="manual" hidden class="scanner-form"><label class="sr-only" for="ticket-code">Ticket number</label><input id="ticket-code" name="code" placeholder="Number or UFI-T-010001" inputmode="numeric" autocomplete="off" required maxlength="200"><button class="button" type="submit">Check in</button></form>
 <p id="ticket-number" aria-live="polite"></p>
 </div>
@@ -33,11 +33,15 @@
 </div>
 <div id="handoff" hidden>
 <h3 id="sale-detail" role="status"></h3>
-<p>Wait for the green tick before entry. If the app didn’t open, check that Payment for Stripe is installed and signed in.</p>
+<p>Wait for the green tick before entry. If a card was tapped, check payment before trying again.</p>
 <button class="button primary" id="verify-sale">Check payment</button>
 <button class="button" id="new-sale">New sale</button>
 </div>
-<p>Use Tap to Pay in Payment for Stripe. Check the UPFORIT account and total before taking payment. Return here for confirmation. Verified payments count towards attendance.</p>
+<p>Requires <a class="payment-app" href="https://apps.apple.com/gb/app/payment-for-stripe/id953273985" target="_blank" rel="noopener noreferrer">Payment for Stripe by PocketVendor</a>. Stripe Dashboard alone can’t open this link.</p>
+<details class="payment-help"><summary>App didn’t open?</summary>
+<p>If Safari says the address is invalid, install or update the app above. Open it, connect the UPFORIT account and enable Tap to Pay.</p>
+<p>If the app never opened and no card was tapped, choose New sale and select the price again. After payment, switch back to Scanner for confirmation.</p>
+</details>
 </section>
 <section id="stats" hidden>
 <h2>NYE 2026 <button class="button" id="refresh">Refresh</button></h2>

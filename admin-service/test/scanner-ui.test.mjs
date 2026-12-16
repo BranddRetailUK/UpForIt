@@ -68,3 +68,18 @@ test('a duplicate shows an explicit refusal and UK check-in time',async()=>{
  assert.equal(f.element('result-title').textContent,'Already admitted');
  assert.match(f.element('result-detail').textContent,/22:16:00 UK time · Do not admit again/);
 });
+test('tones need no switch and suspended audio never queues a stale result',async()=>{
+ const f=await fixture();
+ assert.doesNotMatch(readFileSync(new URL('../public/scanner.html',import.meta.url),'utf8'),/id="sound"/);
+ f.run(`const notes=[];
+ window.AudioContext=class {
+   state='suspended'; currentTime=0;
+   resume(){return Promise.resolve();}
+   createOscillator(){return {frequency:{},connect(){return {connect(){}}},start(){notes.push(this.frequency.value)},stop(){}};}
+   createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}}};}
+ };
+ tone(true);`);
+ assert.equal(f.run('notes.length'),0);
+ f.run("soundContext.state='running';result('OK','success');result('No','error');result('Paid','paid')");
+ assert.deepEqual([...f.run('notes')],[740,1100,210,145,740,1100]);
+});

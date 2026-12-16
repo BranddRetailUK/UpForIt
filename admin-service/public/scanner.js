@@ -93,6 +93,7 @@ async function startCamera() {
     if (run !== cameraRun) active.stop();
     else {
       controls = active;
+      prepareAudio();
       $('scan-state').textContent = 'Ready to scan';
       $('torch').hidden = !videoTrack()?.getCapabilities?.().torch;
     }
@@ -104,14 +105,27 @@ const tiers = {
   late: {name: 'Late night', pence: 2000}
 };
 let tab = 'scan', snapshot = null, refreshing = false, refreshAgain = false;
-let soundContext, audible = false;
+let soundContext;
 const london = value => new Date(value).toLocaleTimeString('en-GB',{timeZone:'Europe/London'});
 const pounds = pence => '£' + (pence/100).toFixed(2);
-function tone(ok) {
-  if (!audible || !soundContext) return;
+// A normal tap can unlock Web Audio on iOS, including after an app switch.
+function prepareAudio() {
   try {
-    const ctx = soundContext;
-    if (ctx.state !== 'running') void ctx.resume().catch(()=>{});
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    if (!soundContext || soundContext.state === 'closed') soundContext = new Audio();
+    if (soundContext.state !== 'running') void soundContext.resume().catch(()=>{});
+    return soundContext;
+  } catch { /* Audio unavailable on this device. */ }
+}
+for (const event of ['pointerup','click','keydown'])
+  document.addEventListener(event, prepareAudio, {capture:true,passive:true});
+
+function tone(ok) {
+  const ctx = prepareAudio();
+  // Never queue an old admission sound to play on a later guest's tap.
+  if (ctx?.state !== 'running') return;
+  try {
     for (const [i,freq] of (ok ? [740,1100] : [210,145]).entries()) {
       const osc=ctx.createOscillator(), volume=ctx.createGain(), start=ctx.currentTime+i*0.14;
       osc.type=ok?'sine':'triangle';
@@ -124,16 +138,6 @@ function tone(ok) {
     }
   } catch { /* Visual feedback is always available. */ }
 }
-$('sound').onclick = async () => {
-  try {
-    soundContext ??= new (window.AudioContext || window.webkitAudioContext)();
-    await soundContext.resume();
-    audible = !audible;
-    $('sound').setAttribute('aria-pressed',String(audible));
-    $('sound').textContent = audible ? 'Sound on' : 'Sound off';
-    if (audible) tone(true);
-  } catch { $('sound').textContent = 'No sound'; }
-};
 function videoTrack() { return $('video').srcObject?.getVideoTracks?.()[0]; }
 $('torch').onclick = async () => {
   const track = videoTrack(), enabled = $('torch').getAttribute('aria-pressed') !== 'true';
@@ -341,7 +345,7 @@ $('pay').onclick = () => {
 $('camera').onclick = () => void startCamera();
 window.addEventListener('pagehide', stopCamera);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) void refreshStats();
+  if (!document.hidden) { prepareAudio(); void refreshStats(); }
   if (document.hidden) {
     stopCamera();
     if ($('result').className === 'is-paid') $('result').hidden = true;

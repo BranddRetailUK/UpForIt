@@ -35,7 +35,7 @@
 .scan-tabs svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
 #finder{height:clamp(220px,calc(100dvh - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),520px);aspect-ratio:auto}
 #torch{position:absolute;z-index:2;top:10px;right:10px;border-color:#777}
-#torch[aria-pressed=true],#sound[aria-pressed=true]{color:#ffdf00;border-color:#ffdf00}
+#torch[aria-pressed=true]{color:#ffdf00;border-color:#ffdf00}
 .scan-tools{margin-top:14px}
 .scan-tools .button,#stats .button{padding:12px;font-size:14px}
 #manual-toggle{flex:1}
@@ -72,3 +72,5 @@
 #totals .door-row:last-child{color:#ffdf00}
 #stats .door-row{line-height:1.4}
 #ticket-number:empty{display:none}
+#sales .payment-app{color:#ffdf00;text-decoration:underline;text-underline-offset:3px}
+.payment-help summary{padding:12px 0;cursor:pointer;font-size:15px}
