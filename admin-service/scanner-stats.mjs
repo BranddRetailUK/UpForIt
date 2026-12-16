@@ -1,5 +1,23 @@
 import {customer} from './reporting.mjs';
-import {httpError} from './security.mjs';
+import {csvCell,httpError} from './security.mjs';
+
+const labels={early:'Early',standard:'Main',late:'Late'};
+
+export function doorReportCsv(stats,sync) {
+  const {report:r,scanned,sold,cashPeople,total,updated}=stats;
+  const gbp=minor=>(minor/100).toFixed(2);
+  const rows=[
+    ['NYE 2026','As of UTC',updated.toISOString()],['Payment app sync',sync],
+    ['Admissions','People'],['Advance scans',scanned],['Cash entries',cashPeople],
+    ['Door card entries',sold-cashPeople],['Total door entries',sold],['Total admitted',total],
+    ['Sales','GBP'],['Advance sales',gbp(r.advance)],['Cash ('+r.cashPayments+' payments)',gbp(r.cash)],
+    ['Door card ('+(r.payments-r.cashPayments)+' payments)',gbp(r.door-r.cash)],['Door total',gbp(r.door)],
+    ...r.tiers.map(t=>[labels[t.tier]+' × '+t.people,gbp(t.amount)]),
+    ['Combined sales',gbp(r.advance+r.door)],
+    ['Advance after recorded refunds. Door gross. Fees and later door refunds excluded.']
+  ];
+  return rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+}
 
 // One statement gives the totals, activity and closing report the same snapshot.
 // Attendance is cumulative, including guests admitted before a subsequent refund.
@@ -37,7 +55,6 @@ export async function scannerStats(db, principal) {
   if (!row) throw httpError(404,'NYE event unavailable.');
   const {updated,scanned,sold} = row;
   const admin = !!principal.userId;
-  const labels={early:'Early',standard:'Main',late:'Late'};
   const recent = (row.recent || []).map(({at,label,people,amount,cash}) => ({
     at,people,label:amount == null ? label : (cash ? 'Cash · ' : 'Door · ') + labels[label],
     ...(admin && amount != null ? {amount} : {})

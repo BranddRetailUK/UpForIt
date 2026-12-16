@@ -195,7 +195,6 @@ function reportRows(data) {
 function connection(label,state) {
   $('network').textContent=label;
   $('network').className=state;
-  $('download').disabled=state!=='online';
   if (selling) updateSale();
 }
 function renderStats(data) {
@@ -232,17 +231,6 @@ async function refreshStats() {
   }
 }
 $('refresh').onclick=refreshStats;
-$('download').onclick=()=>{
-  if (!snapshot?.report || $('download').disabled) return;
-  const rows=[['NYE 2026','As of UTC',snapshot.updated],['Payment app sync',snapshot.doorSync],['Admissions','People'],['Advance scans',snapshot.scanned],
-    ['Cash entries',snapshot.cashPeople],['Door card entries',snapshot.sold-snapshot.cashPeople],['Total door entries',snapshot.sold],['Total admitted',snapshot.total],['Sales','GBP'],
-    ...reportRows(snapshot).map(([name,n])=>[name,(n/100).toFixed(2)]),
-    ['Advance after recorded refunds. Door gross. Fees and later door refunds excluded.']];
-  const url=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  const link=document.createElement('a'); link.href=url; link.download='UPFORIT-NYE-2026-door-report.csv';
-  document.body.append(link); link.click(); link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
-};
 window.addEventListener('offline',()=>connection('Offline','offline'));
 window.addEventListener('online',refreshStats);
 window.addEventListener('pageshow',event=>{if(event.persisted){void refreshStats();if(!selling)void startCamera();}});

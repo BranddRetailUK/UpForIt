@@ -1,6 +1,6 @@
 import {recordCash} from './door-cash.mjs';
 import {startDoorSync} from './door-sync.mjs';
-import {scannerStats} from './scanner-stats.mjs';
+import {scannerStats,doorReportCsv} from './scanner-stats.mjs';
 import {doorEnabled,verifyDoor} from './door-payments.mjs';
 import {adTowns} from './ad-towns.mjs';
 import {businessRange,preceding} from './reporting-range.mjs';
@@ -110,6 +110,13 @@ const server=createServer(async(req,res)=>{
   }
   // Every data read, export and mutation rechecks the live user role and session.
   const user=await admin(req);
+  if(p==='/api/door-report.csv'&&req.method==='GET'){
+   const stats=await scannerStats(db,{userId:user.id});
+   const csv=doorReportCsv(stats,doorSync.status());
+   await audit(db,user,'End-of-night CSV exported','nye-2026');
+   res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="UPFORIT-NYE-2026-door-report.csv"'});
+   return res.end(csv);
+  }
   if(p==='/api/session'&&req.method==='GET')return json(res,200,{user,storefront:process.env.STOREFRONT_URL||'https://www.upforitevents.co.uk'});
   if(p==='/api/logout'&&req.method==='POST'){const b=await body(req);await logoutWithPush(db,user.id,hash(sessionToken(req)),b.pushEndpoint);res.setHeader('Set-Cookie',sessionCookie('',0,production));return json(res,200,{ok:true});}
   if(p==='/api/notifications'&&req.method==='GET')return json(res,200,pushConfiguration());

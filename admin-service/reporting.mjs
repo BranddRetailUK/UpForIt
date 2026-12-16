@@ -38,7 +38,7 @@ export async function orders(db,p,download=false,recent=false){
 }
 
 export async function briefing(db,event){
- const events=(await db.query(`SELECT e.id,e.title,e.starts_at,e.ends_at,e.sales_open,e.status,g.target,
+ const events=(await db.query(`SELECT e.id,e.slug,e.title,e.starts_at,e.ends_at,e.sales_open,e.status,g.target,
  (e.starts_at AT TIME ZONE 'Europe/London')::date-(now() AT TIME ZONE 'Europe/London')::date AS days
  FROM events e LEFT JOIN admin_sales_targets g ON g.event_id=e.id
  ORDER BY (e.status='published' AND e.ends_at>now()) DESC,CASE WHEN e.ends_at>now() THEN e.starts_at END,e.starts_at DESC`)).rows;

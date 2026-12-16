@@ -111,6 +111,13 @@ try{
  const withCash=await(await request('/api/scanner/stats')).json();
  assert.deepEqual([withCash.total,withCash.sold,withCash.cashPeople,withCash.report.cash,withCash.report.cashPayments,withCash.report.door,withCash.report.payments],[21,20,4,6500,2,30000,9]);
  assert.deepEqual(withCash.counts.map(t=>t.people),[5,10,5]);
+ for(const auth of ['',deviceCookie])assert.equal((await request('/api/door-report.csv',undefined,auth)).status,401);
+ const download=await request('/api/door-report.csv');
+ assert.equal(download.status,200);
+ assert.match(download.headers.get('content-disposition'),/UPFORIT-NYE-2026-door-report.csv/);
+ const csv=await download.text();
+ for(const line of ['"Total admitted","21"','"Cash (2 payments)","65.00"','"Door card (7 payments)","235.00"','"Door total","300.00"','"Combined sales","310.00"'])
+   assert.ok(csv.includes(line),line);
  const staffCash=await(await request('/api/scanner/stats',undefined,deviceCookie)).json();
  assert.equal(staffCash.report,undefined);
  assert.ok(staffCash.recent.some(r=>r.label==='Cash · Main' && r.people===3 && !('amount' in r)));
@@ -123,7 +130,7 @@ try{
  assert.equal((await scan(await fixture(),randomUUID(),deviceCookie)).status,401);
  assert.equal((await request('/api/scanner/stats',undefined,deviceCookie)).status,401);
  assert.equal((await request('/api/scanner/enrol',{sessionId:device.id})).status,200);
- const html=await(await fetch(origin+'/scan')).text();assert.ok(!html.includes('<select'));assert.ok(html.includes('Scan QR code'));
+ const html=await(await fetch(origin+'/scan')).text();assert.ok(!html.includes('<select'));assert.ok(html.includes('Scan QR code'));assert.ok(!html.includes('end-of-night CSV'));
  assert.equal((await fetch(origin+'/vendor/zxing-browser.min.js')).status,200);
  await db.query("UPDATE users SET role='customer' WHERE id=$1",[user]);assert.equal((await scan(await fixture())).status,401);
  console.log('PASS: cash recording, replay, authorisation, time gates and reporting, event-free admin/delegated scans, signed QR, manual fallback, replay recovery, simultaneous scans, held/refunded/void/expired/cancelled rejection, rehearsal, same-origin/auth checks, enrolment, device limit, revocation, relink creation, role revocation, scanner HTML and camera bundle.');
