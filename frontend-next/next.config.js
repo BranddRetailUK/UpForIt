@@ -10,7 +10,7 @@ const nextConfig = {
       }
     ];
   },
-  outputFileTracingIncludes: { "/*": ["./assets/fonts/*.ttf"] },
+  outputFileTracingIncludes: { "/api/analytics/hit": ["./node_modules/dbip-city-lite/*.mmdb.gz"], "/*": ["./assets/fonts/*.ttf"] },
   images: {
     remotePatterns: [
       {

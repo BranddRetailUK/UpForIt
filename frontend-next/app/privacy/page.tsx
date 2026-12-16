@@ -23,7 +23,9 @@ export default function PrivacyPage() {
         <h2>Website analytics</h2>
         <p>After you accept optional cookies, we record page paths and times directly in our database,
           using a random visitor cookie lasting up to one year and a session cookie renewed for 1 minute
-          after each page hit. This helps us count page hits, visitors and visits. We do not store query
+          after each page hit. This helps us count page hits, visitors and visits. For tagged Meta ad visits we also record the campaign ID,
+          approximate town, country and distance from Bletchley. We estimate this locally from your IP
+          using <a href="https://db-ip.com">DB-IP</a> without sending it to a lookup provider. We do not store full query
           strings, IP addresses or account-page paths in these analytics records. Declining stops this tracking.</p>
         <h2>What Meta measurement records</h2>
         {merchTrackingEnabled ? (

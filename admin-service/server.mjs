@@ -1,3 +1,4 @@
+import {adTowns} from './ad-towns.mjs';
 import {businessRange,preceding} from './reporting-range.mjs';
 import {eventId,briefing,orders,salesReport} from './reporting.mjs';
 import {sendStatic} from './static-response.mjs';
@@ -203,7 +204,12 @@ const server=createServer(async(req,res)=>{
    return json(res,200,await(p.endsWith('/save')?saveCampaign:queueCampaign)(db,user,await body(req)));
   }
   if(p==='/api/meta-series'&&req.method==='GET')return json(res,200,await metaSeries(businessRange(url.searchParams),url.searchParams.get("campaign")||""));
-  if(p==='/api/analytics' &&req.method==='GET')return json(res,200,await metaAnalytics(url.searchParams.get("campaign")||"",businessRange(url.searchParams)));
+  if(p==='/api/analytics' &&req.method==='GET'){
+   const range=businessRange(url.searchParams);
+   const report=await metaAnalytics(url.searchParams.get("campaign")||"",range);
+   if(report.state!=='ready')return json(res,200,report);
+   return json(res,200,{...report,adTowns:await adTowns(db,range,report.campaigns)});
+  }
   if(p==='/api/traffic'&&req.method==='GET'){
    const days=Number(url.searchParams.get('days')||7);
    if(![1,7,30].includes(days))throw httpError(400,'Choose 1, 7 or 30 days.');

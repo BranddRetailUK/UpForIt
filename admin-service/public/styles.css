@@ -178,3 +178,9 @@ button.metric:hover{border-color:var(--yellow)}
  .report-box .table-footer .button{font-size:11px;padding:8px}
  .report-box .mobile-list{min-width:0}
 }
+.town-list{max-height:350px;overflow:auto;font-size:clamp(12px,1.4vw,15px)}
+.town-list ul{padding:0;margin:0;list-style:none}
+.town-list>div,.town-list li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;align-items:center;gap:8px;padding:11px 4px;border-bottom:1px solid #383838;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.town-list>div{position:sticky;top:0;background:var(--panel);color:#bbb}
+.town-list :is(li,div)>:last-child{text-align:right}
+.town-list .local-town{color:var(--yellow)}

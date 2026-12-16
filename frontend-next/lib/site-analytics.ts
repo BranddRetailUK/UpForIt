@@ -9,3 +9,10 @@ export function trackingPath(value: unknown) {
   if (path.length > 250 || /[\\\x00-\x20]/.test(path) || /^\/(api|admin|account|scan)(\/|$)/.test(path)) return null;
   return path;
 }
+
+export function paidMetaCampaign(params: URLSearchParams) {
+  const id = params.get("utm_id");
+  return params.get("utm_medium") === "paid_social" &&
+    /^(fb|ig|an|msg|facebook|instagram|threads|th)$/i.test(params.get("utm_source") || "") &&
+    id && /^\d{1,24}$/.test(id) ? id : undefined;
+}

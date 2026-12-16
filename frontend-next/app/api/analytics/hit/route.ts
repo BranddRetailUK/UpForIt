@@ -1,3 +1,4 @@
+import { adTown } from "../../../../lib/ad-town";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "../../../../lib/db";
@@ -23,7 +24,15 @@ export async function POST(request: NextRequest) {
     const visitor = request.cookies.get(VISITOR_COOKIE)?.value, session = request.cookies.get(SESSION_COOKIE)?.value;
     const visitorId = validTrackingId(visitor) ? visitor : randomUUID();
     const sessionId = validTrackingId(session) ? session : randomUUID();
-    await getPool().query(`INSERT INTO site_page_hits(id,visitor_id,session_id,path) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING`, [body.id, visitorId, sessionId, path]);
+    if (typeof body.campaign === "string" && /^\d{1,24}$/.test(body.campaign)) {
+      const place = await adTown(request.headers.get("cf-connecting-ip") || requestIp(request));
+      await getPool().query(`WITH hit AS (
+        INSERT INTO site_page_hits(id,visitor_id,session_id,path) VALUES($1,$2,$3,$4)
+        ON CONFLICT(id) DO NOTHING RETURNING session_id
+      ) INSERT INTO meta_ad_visits(session_id,campaign_id,town,distance_km)
+        SELECT session_id,$5,$6,$7 FROM hit ON CONFLICT DO NOTHING`,
+        [body.id,visitorId,sessionId,path,body.campaign,place?.town ?? null,place?.km ?? null]);
+    } else await getPool().query(`INSERT INTO site_page_hits(id,visitor_id,session_id,path) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING`, [body.id, visitorId, sessionId, path]);
     const response = empty();
     const options = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
     response.cookies.set(VISITOR_COOKIE, visitorId, { ...options, maxAge: 365 * 86400 });

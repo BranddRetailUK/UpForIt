@@ -207,12 +207,25 @@ function tickets(){
  `<section class="stats">${stat('Paid orders',fmt(m.paid_orders),'ticket')}${stat('Issued',fmt(m.issued_tickets),'ticket')}${stat('Net revenue',money(m.revenue_minor/100),'pound')}${stat('Checked in',fmt(m.checked_in),'check')}</section>`+
  panel('Orders',filters+table)+cols(panel('Inventory',data.tiers.map(t=>pair(escape(t.name)+' · '+money(t.price_minor/100)+(t.is_active?'':' · inactive'),t.sold+' issued'+(t.capacity==null?' · uncapped':' · '+Math.max(0,t.capacity-t.allocated)+' available'))).join('')+note('Available stock accounts for pending orders, refund reviews and tests.')),panel('Reconciliation',pair('Paid tests',m.tests)+pair('Tests after refunds',money(m.test_minor/100))+pair('Including tests',money((Number(m.revenue_minor)+Number(m.test_minor))/100))+'<a class="text-link" href="/ticket-test">Live paid test →</a>'));
 }
+function adTownPanel(report){
+ const title='Ad visits by town · Bletchley +40 km';
+ if(!report)return panel(title,note('Town reporting is temporarily unavailable.'));
+ const {inside,outside,unknown,towns}=report,located=inside+outside;
+ const summary=`<div class="campaign-values">${pair('Visits',fmt(located+unknown))}${pair('Within 40 km',fmt(inside))}${pair('Beyond 40 km',fmt(outside))}${pair('Unknown',fmt(unknown))}</div>`;
+ const list=towns.map(t=>`<li><strong>${escape(t.town)}</strong><span class="${t.inside?'local-town':''}">${t.km.toFixed(1)} km · ${t.inside?'Within':'Beyond'}</span><b>${fmt(t.visits)}</b></li>`).join('');
+ return panel(title,summary+
+  (located?note(`${pct(inside,located)} of located visits were within 40 km of Bletchley.`)+
+  `<div class="town-list" tabindex="0" aria-label="Town distances and visits"><div><span>Town</span><span>From Bletchley</span><span>Visits</span></div><ul>${list}</ul></div>`:
+  note(unknown?'No town could be estimated for these visits.':'No tagged website visits recorded for this selection. Tracking began on 16 December 2026.'))+
+  note('Counts one consented website visit per session per tagged Meta campaign. Excludes in-app views and likes. Distances are straight-line estimates from IP locations. Mobile networks and VPNs can put a visit outside the radius even when the visitor is local. <a class="text-link" href="https://db-ip.com">IP Geolocation by DB-IP</a>'));
+}
 function campaignsReport(){
  const a=meta.all;
  const sorted=[...meta.campaigns].sort((a,b)=>(a[sortMetric]-b[sortMetric])*(descending?-1:1));
  const columns=['spend','clicks','impressions','landingViews'];
  const sort=columns.map(k=>`<button data-sort="${k}" aria-pressed="${sortMetric===k}">${metrics[k]}${sortMetric===k?descending?' ↓':' ↑':''}</button>`).join('');
  return note(`${escape(meta.range.since)} – ${escape(meta.range.until)} · Meta calendar days · Updated ${time(meta.updatedAt)} · Retired campaigns excluded`)+
+ adTownPanel(meta.adTowns)+
  panel('Campaigns',`<div class="report-tabs">${sort}</div>`+sorted.map(c=>{
  const ads=meta.ads?.rows?.filter(ad=>ad.campaignId===c.id)||[];
  return `<details class="campaign-row"><summary><strong>${escape(c.name)}</strong><small>${escape([c.status,c.objective].filter(Boolean).join(' · ').replaceAll('_',' '))}</small><div class="campaign-values">${columns.map(k=>pair(metrics[k],k==='spend'?money(c[k]):fmt(c[k]))).join('')}</div></summary>${meta.ads?.state==='ready'?metaAdsReport(ads):note('Ad details unavailable.')}</details>`;

@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useMetaTracking } from "./MetaTrackingProvider";
-import { trackingPath } from "../lib/site-analytics";
+import { paidMetaCampaign, trackingPath } from "../lib/site-analytics";
 let lastPath = "", lastAt = 0;
 export default function PageAnalyticsTracker() {
   const pathname = usePathname();
@@ -15,7 +15,7 @@ export default function PageAnalyticsTracker() {
     void fetch("/api/analytics/hit", {
       method: "POST", credentials: "same-origin", keepalive: true,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: crypto.randomUUID(), path })
+      body: JSON.stringify({ id: crypto.randomUUID(), path, campaign: paidMetaCampaign(new URLSearchParams(location.search)) })
     }).catch(() => undefined);
   }, [pathname, consent]);
   return null;

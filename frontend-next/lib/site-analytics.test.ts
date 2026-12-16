@@ -35,3 +35,18 @@ describe('direct page analytics',()=>{
   limit.mockResolvedValue(false);expect((await POST(request())).status).toBe(429);
  });
 });
+
+import { paidMetaCampaign } from './site-analytics';
+import { describeTown } from './ad-town';
+it('only accepts paid Meta links with resolved campaign IDs',()=>{
+ const params=new URLSearchParams('utm_source=ig&utm_medium=paid_social&utm_id=123');
+ expect(paidMetaCampaign(params)).toBe('123');
+ params.set('utm_medium','organic');
+ expect(paidMetaCampaign(params)).toBeUndefined();
+});
+it('looks up paid hits locally and stores only the town and distance',async()=>{
+ expect(describeTown({city:'Bletchley',country_code:'GB',latitude:51.994602,longitude:-0.746072})?.km).toBe(0);
+ await POST(request({'x-forwarded-for':'81.2.69.142'},{id,path:'/events',campaign:'123'}));
+ expect(query.mock.calls[0][1].slice(4,6)).toEqual(['123','London, GB']);
+ expect(query.mock.calls[0][1][6]).toBeGreaterThan(40);
+});
