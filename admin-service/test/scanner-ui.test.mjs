@@ -6,7 +6,7 @@ const source=readFileSync(new URL('../public/scanner.js',import.meta.url),'utf8'
 async function fixture(responses=[]){
  const elements=new Map(),timers=[],requests=[];let decode,now=10000;
  const element=id=>{if(!elements.has(id))elements.set(id,{hidden:['result','scanner','retry','manual'].includes(id),textContent:'',className:'',append(){},replaceChildren(){},setAttribute(k,v){this[k]=v;},focus(){},reset(){},querySelector(){return element('button');}});return elements.get(id);};
- const context=vm.createContext({document:{hidden:false,getElementById:element,querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){},scrollTo(){}},setInterval(){},navigator:{},location:{hash:'',search:'',pathname:'/scan'},URLSearchParams,crypto:{randomUUID:()=>`request-${requests.length}`},AbortSignal,Date:class extends Date{static now(){return now;}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},ZXingBrowser:{BrowserQRCodeReader:class{async decodeFromConstraints(a,b,cb){decode=cb;return {stop(){}};}}},fetch:async(path,options)=>{if(path.endsWith('/stats'))return {ok:true,json:async()=>({updated:new Date().toISOString(),total:5,scanned:2,sold:3,recent:[]})};if(path.endsWith('/session'))return {ok:true,json:async()=>({admin:false,label:'Test scanner'})};requests.push(JSON.parse(options.body));const response=responses.shift();if(response instanceof Error)throw response;return {ok:!response?.status,status:response?.status,json:async()=>response||{ok:true,ticket:{ticket_number:'UFI-T-010001'}}};}});
+ const context=vm.createContext({document:{hidden:false,getElementById:element,querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){},scrollTo(){}},setInterval(){},navigator:{},location:{hash:'',search:'',pathname:'/scan'},URLSearchParams,crypto:{randomUUID:()=>`request-${requests.length}`},AbortSignal,Date:class extends Date{static now(){return now;}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},ZXingBrowser:{BrowserQRCodeReader:class{async decodeFromConstraints(a,b,cb){decode=cb;return {stop(){}};}}},fetch:async(path,options)=>{if(path.endsWith('/stats'))return {ok:true,json:async()=>({updated:new Date().toISOString(),total:5,scanned:2,sold:3,cashOpen:true,cashPeople:0,recent:[]})};if(path.endsWith('/session'))return {ok:true,json:async()=>({admin:false,label:'Test scanner'})};requests.push(JSON.parse(options.body));const response=responses.shift();if(response instanceof Error)throw response;return {ok:!response?.status,status:response?.status,json:async()=>response||{ok:true,ticket:{ticket_number:'UFI-T-010001'}}};}});
  vm.runInContext(source,context);await new Promise(setImmediate);
  return {element,requests,timers,scan:code=>{decode({getText:()=>code});return new Promise(setImmediate);},tick:ms=>{now+=ms;},run:code=>vm.runInContext(code,context)};
 }
@@ -28,26 +28,26 @@ test('duplicate rejection requires acknowledgement; rehearsals are explicitly no
  await f.scan('used');assert.equal(f.element('result').className,'is-error');assert.equal(f.element('dismiss').hidden,false);assert.equal(f.timers.length,0);
  f.element('dismiss').onclick();await f.scan('future');assert.equal(f.element('result').className,'is-rehearsal');assert.match(f.element('result-detail').textContent,/Not admitted/);assert.equal(f.timers[0].ms,2000);
 });
-test('door sales pause scans, encode the group total, and require server confirmation',async()=>{
- const f=await fixture([{verified:true,quantity:3,amount:4500}]);
- f.run("globalThis.localStorage={setItem(){},removeItem(){}};globalThis.navigator={standalone:false};location.origin='https://example.org'");
- for(const id of ['early','standard','late']) f.element(id).setAttribute=()=>{};
- f.run('showSales()');
+test('cash pauses scans and retries the same confirmed group without double submission',async()=>{
+ const f=await fixture([new Error('network'),{recorded:true,replayed:true,saleId:'request-0',quantity:3,amount:4500}]);
+ f.run("globalThis.localStorage={getItem(){},setItem(){},removeItem(){}};globalThis.confirm=()=>false");
+ f.element('open-sales').onclick();
  await f.scan('do-not-check-in');
- assert.equal(f.requests.length,0);
  f.element('standard').onclick();f.element('plus').onclick();f.element('plus').onclick();
- f.element('pay').onclick();
- const url=new URL(f.run('location.href'));
- assert.equal(url.protocol,'payment:');
- assert.equal(url.searchParams.get('amount'),'4500');
- assert.equal(url.searchParams.get('currency'),'gbp');
- assert.equal(url.searchParams.get('callback'),'https://example.org/scan?door=return');
+ assert.equal(f.element('cash').textContent,'Log cash · £45');
+ await f.element('cash').onclick();
+ assert.equal(f.requests.length,0);
+ f.run('confirm=()=>true');
+ await Promise.all([f.element('cash').onclick(),f.element('cash').onclick()]);
+ assert.equal(f.requests.length,1);
  assert.equal(f.element('result').hidden,true);
- await f.element('verify-sale').onclick();
- assert.equal(JSON.parse(url.searchParams.get('metadata')).ufi_sale,f.requests[0].saleId);
- assert.equal(f.element('result').className,'is-paid');
- assert.equal(f.element('result-detail').textContent,'£45 paid · Admit 3');
- assert.equal(f.element('pay').disabled,true);
+ assert.equal(f.element('plus').disabled,true);
+ await f.element('cash').onclick();
+ assert.deepEqual(f.requests[0],f.requests[1]);
+ assert.equal(f.element('result-title').textContent,'Cash already logged');
+ assert.match(f.element('result-detail').textContent,/Do not admit twice/);
+ assert.equal(f.element('cash').disabled,true);
+ assert.doesNotMatch(source,/payment:\/\/new/);
 });
 test('stats and manual mode pause the camera, and Scan resumes it',async()=>{
  const f=await fixture();

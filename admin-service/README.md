@@ -123,11 +123,9 @@ The UI loads /api/briefing, /api/report, /api/orders and /api/section behind the
 
 ### NYE 2026 door sales
 
-On each compatible iPhone, sign into Payment for Stripe with the UPFORIT ticket account and enable Tap to Pay. Confirm the payment method and account before opening doors. For groups in the production scanner, choose Sell, select Early (£10), Main (£15) or Late (£20), adjust the group size (1–10) and tap the total. Staff choose the tier manually. Advance offers and online tickets are separate.
+**Sell** records cash only. From 5pm on 31 December to 2am on 1 January (published NYE event hours), choose Early £10, Main £15 or Late £20, set 1–10 people, tap Log cash and confirm the money received. This records the group as admitted immediately. There is no Stripe request, online order or QR. Card payments stay in Payment for Stripe and sync separately. Never log a card sale as cash.
 
-Safari requests automatic return. From the installed Home Screen scanner switch back manually after payment. The scanner keeps a pending reference locally and checks again on return. Use one scanner tab per device. An external app redirect cannot approve entry. Only admit on the animated green confirmation, then press Next sale. If unconfirmed, use Check payment and resolve any uncertainty before retrying a charge. The check covers the most recent 100 charges in ten minutes. A lost confirmation response can show already recorded on retry. Escalate that to the door lead to avoid double admission.
-
-The existing production ADMIN Stripe key must match the app account. Scanner handoffs must match the exact live charge via the sale metadata or the Payment app description containing the unique sale reference, event, tier and quantity, with the expected GBP total. The scanner records verified payments once in admin_door_payments. These records are separate from QR admissions and advance sales reports and do not track subsequent refunds. Test the app handoff, metadata and return with an authorised physical iPhone payment before use.
+Cash entries require an active admin or NYE door scanner session and an internet connection. Staff can see admissions and recent activity. Admins see payment amounts, cash and card totals in Stats and the CSV. Cash entries are stored with the authenticated operator and time. After an interrupted save, retry the same receipt to avoid double counting. Check recent activity before abandoning an unresolved receipt.
 
 ### Direct Payment for Stripe sales
 

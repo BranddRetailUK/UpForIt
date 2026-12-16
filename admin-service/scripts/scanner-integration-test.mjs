@@ -95,14 +95,38 @@ try{
  const corrected=await(await request('/api/scanner/stats')).json();
  assert.deepEqual([corrected.total,corrected.report.door,corrected.report.payments],[17,23500,7]);
  assert.deepEqual(corrected.counts.map(t=>t.people),[5,7,4]);
+ const cash={saleId:randomUUID(),tier:'standard',quantity:3,received:true,amount:1};
+ const logCash=(entry=cash,auth=deviceCookie,from=origin)=>request('/api/scanner/cash',entry,auth,from);
+ assert.equal((await logCash(cash,'')).status,401);
+ assert.equal((await logCash(cash,deviceCookie,'https://wrong.invalid')).status,403);
+ for(const invalid of [{quantity:0},{quantity:11},{quantity:1.5},{tier:'unknown'},{received:false},{saleId:'invalid'}])
+   assert.equal((await logCash({...cash,...invalid})).status,400);
+ const receipts=await Promise.all([logCash(),logCash()].map(async result=>(await result).json()));
+ assert.deepEqual(receipts.map(r=>r.replayed).sort(),[false,true]);
+ assert.ok(receipts.every(r=>r.amount===4500 && r.recorded));
+ assert.equal((await logCash({...cash,quantity:2})).status,409);
+ assert.equal((await logCash(cash,cookie)).status,409);
+ const adminCash=await logCash({...cash,saleId:randomUUID(),tier:'late',quantity:1},cookie);
+ assert.equal((await adminCash.json()).amount,2000);
+ const withCash=await(await request('/api/scanner/stats')).json();
+ assert.deepEqual([withCash.total,withCash.sold,withCash.cashPeople,withCash.report.cash,withCash.report.cashPayments,withCash.report.door,withCash.report.payments],[21,20,4,6500,2,30000,9]);
+ assert.deepEqual(withCash.counts.map(t=>t.people),[5,10,5]);
+ const staffCash=await(await request('/api/scanner/stats',undefined,deviceCookie)).json();
+ assert.equal(staffCash.report,undefined);
+ assert.ok(staffCash.recent.some(r=>r.label==='Cash · Main' && r.people===3 && !('amount' in r)));
+ await db.query("UPDATE events SET starts_at=now()+interval '1 hour' WHERE id=$1",[first.event]);
+ assert.equal((await logCash({...cash,saleId:randomUUID()})).status,403);
+ assert.equal((await(await logCash()).json()).replayed,true);
+ await db.query("UPDATE events SET starts_at=now()-interval '1 hour' WHERE id=$1",[first.event]);
  assert.equal((await request('/api/scanner/revoke',{id:device.id})).status,200);
+ assert.equal((await logCash()).status,401);
  assert.equal((await scan(await fixture(),randomUUID(),deviceCookie)).status,401);
  assert.equal((await request('/api/scanner/stats',undefined,deviceCookie)).status,401);
  assert.equal((await request('/api/scanner/enrol',{sessionId:device.id})).status,200);
  const html=await(await fetch(origin+'/scan')).text();assert.ok(!html.includes('<select'));assert.ok(html.includes('Scan QR code'));
  assert.equal((await fetch(origin+'/vendor/zxing-browser.min.js')).status,200);
  await db.query("UPDATE users SET role='customer' WHERE id=$1",[user]);assert.equal((await scan(await fixture())).status,401);
- console.log('PASS: event-free admin/delegated scans, signed QR, manual fallback, replay recovery, simultaneous scans, held/refunded/void/expired/cancelled rejection, rehearsal, same-origin/auth checks, enrolment, device limit, revocation, relink creation, role revocation, scanner HTML and camera bundle.');
+ console.log('PASS: cash recording, replay, authorisation, time gates and reporting, event-free admin/delegated scans, signed QR, manual fallback, replay recovery, simultaneous scans, held/refunded/void/expired/cancelled rejection, rehearsal, same-origin/auth checks, enrolment, device limit, revocation, relink creation, role revocation, scanner HTML and camera bundle.');
 }finally{
  if(server&&server.exitCode===null&&server.signalCode===null){const exit=new Promise(r=>server.once('exit',r));server.kill('SIGTERM');await exit;}
  if(db)await db.end();await root.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);await root.end();

@@ -184,7 +184,10 @@ function metric(left,right) {
 function reportRows(data) {
   const r=data.report;
   return [
-    ['Advance sales',r.advance],['Door sales ('+r.payments+' payments)',r.door],
+    ['Advance sales',r.advance],
+    ['Cash ('+r.cashPayments+' payments)',r.cash],
+    ['Door card ('+(r.payments-r.cashPayments)+' payments)',r.door-r.cash],
+    ['Door total',r.door],
     ...r.tiers.map(t=>[tiers[t.tier].name+' × '+t.people,t.amount]),
     ['Combined sales',r.advance+r.door]
   ];
@@ -193,13 +196,14 @@ function connection(label,state) {
   $('network').textContent=label;
   $('network').className=state;
   $('download').disabled=state!=='online';
-  $('pay').disabled=!tier || state!=='online';
+  if (selling) updateSale();
 }
 function renderStats(data) {
   snapshot=data;
   $('attendance').textContent=$('headcount').textContent=data.total;
   $('advance-count').textContent=data.scanned;
   $('door-count').textContent=data.sold;
+  $('door-methods').textContent=`Door admissions · ${data.cashPeople} cash · ${data.sold-data.cashPeople} card`;
   $('updated').textContent='Updated '+london(data.updated)+' UK time';
   const states = {
     scheduled:'Payment app sync scheduled · 31 Dec 5pm to 1 Jan 2am UK',
@@ -245,7 +249,7 @@ $('refresh').onclick=refreshStats;
 $('download').onclick=()=>{
   if (!snapshot?.report || $('download').disabled) return;
   const rows=[['NYE 2026','As of UTC',snapshot.updated],['Payment app sync',snapshot.doorSync],['Admissions','People'],['Advance scans',snapshot.scanned],
-    ['Verified door entries',snapshot.sold],['Total admitted',snapshot.total],['Sales','GBP'],
+    ['Cash entries',snapshot.cashPeople],['Door card entries',snapshot.sold-snapshot.cashPeople],['Total door entries',snapshot.sold],['Total admitted',snapshot.total],['Sales','GBP'],
     ...reportRows(snapshot).map(([name,n])=>[name,(n/100).toFixed(2)]),
     ['Advance after recorded refunds. Door gross. Fees and later door refunds excluded.']];
   const url=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
@@ -255,78 +259,47 @@ $('download').onclick=()=>{
 };
 window.addEventListener('offline',()=>connection('Offline','offline'));
 window.addEventListener('online',refreshStats);
-window.addEventListener('pageshow',event=>{if(event.persisted){void refreshStats();if(selling)void verifySale();else void startCamera();}});
+window.addEventListener('pageshow',event=>{if(event.persisted){void refreshStats();if(!selling)void startCamera();}});
 setInterval(refreshStats,12000);
 
-let selling = false, tier = null, people = 1;
+const cashKey = 'upforit.nye2026.cash';
+let selling = false, tier = null, people = 1, pendingCash = null, checking = false;
 function updateSale() {
-  for (const key of Object.keys(tiers)) $(key).setAttribute('aria-pressed', String(key === tier));
+  const locked = checking || !!pendingCash;
+  for (const key of Object.keys(tiers)) {
+    $(key).setAttribute('aria-pressed', String(key === tier));
+    $(key).disabled = locked;
+  }
   $('people').textContent = String(people);
-  $('minus').disabled = people <= 1;
-  $('plus').disabled = people >= 10;
-  $('pay').disabled = !tier || $('network').className !== 'online';
-  $('pay').textContent = tier ? `Tap to Pay · £${tiers[tier].pence * people / 100}` : 'Choose a price';
+  $('minus').disabled = locked || people <= 1;
+  $('plus').disabled = locked || people >= 10;
+  const online = $('network').className === 'online';
+  $('cash').disabled = checking || !tier || !online || (!pendingCash && !snapshot?.cashOpen);
+  const total = tier ? '£'+tiers[tier].pence*people/100 : '';
+  $('cash').textContent = checking ? 'Saving…' : pendingCash ? 'Retry same sale · '+total :
+    tier ? 'Log cash · '+total : 'Choose a price';
+  $('cash-hours').hidden = !!snapshot?.cashOpen || !!pendingCash;
+  $('cash-clear').hidden = !pendingCash || checking;
+  $('cash-info').textContent = online ? 'Record cash only after receiving it. Card payments sync separately.' :
+    'Connect to the internet to log cash.';
 }
-const saleKey = 'upforit.nye2026.pending';
-let pending = null, checking = false;
-function resetSale() {
-  pending = null;
-  localStorage.removeItem(saleKey);
-  tier = null;
-  people = 1;
-  $('sale-form').hidden = false;
-  $('handoff').hidden = true;
+function resetCash() {
+  localStorage.removeItem(cashKey);
+  pendingCash=null; tier=null; people=1;
+  $('cash-status').textContent='';
   updateSale();
 }
-$('open-sales').onclick = async () => {
+$('open-sales').onclick = () => {
   if (!canMove() || selling) return;
-  $('open-sales').disabled = true;
-  try {
-    const access = await api('/api/scanner/session');
-    if (!access.doorSales || busy || !$('result').hidden) return;
-    showSales();
-  } catch (error) {
-    if (error.status === 401) return location.reload();
-    if (!busy && $('result').hidden) result('Could not open door sales. Check your connection.');
-  } finally { $('open-sales').disabled = false; }
-};
-function showSales() {
   selectTab('sell');
-  if (pending) {
-    $('sale-form').hidden = true;
-    $('handoff').hidden = false;
-    void verifySale();
-  } else resetSale();
-}
-async function verifySale() {
-  if (checking || !pending || !selling || document.hidden) return;
-  checking = true;
-  for (const id of ['verify-sale','new-sale','back-scan']) $(id).disabled = true;
-  const total = tiers[pending.tier].pence * pending.quantity;
-  const summary = `£${total / 100} · ${pending.quantity} × ${tiers[pending.tier].name}`;
-  $('sale-detail').textContent = summary + ' · Checking…';
-  try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const data = await api('/api/scanner/door-payment', pending, 12000);
-      if (data.verified && data.quantity === pending.quantity && data.amount === total) {
-        resetSale();
-        void refreshStats();
-        result('Payment successful', 'paid');
-        $('result-detail').textContent = `£${total / 100} paid · Admit ${data.quantity}`;
-        $('dismiss').textContent = 'Next sale';
-        return;
-      }
-      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1300));
-    }
-    $('sale-detail').textContent = summary + ' · Unconfirmed. Do not admit or charge again until checked.';
-  } catch (error) {
-    $('sale-detail').textContent = error.status === 409 ? error.message : summary + ' · Unable to confirm. Do not admit. Check again.';
-  } finally {
-    checking = false;
-    for (const id of ['verify-sale','new-sale','back-scan']) $(id).disabled = false;
-  }
-}
-$('verify-sale').onclick = verifySale;
+  const saved = localStorage.getItem(cashKey);
+  pendingCash = saved ? JSON.parse(saved) : null;
+  tier = pendingCash?.tier || null;
+  people = pendingCash?.quantity || 1;
+  $('cash-status').textContent = pendingCash ? 'Unconfirmed cash sale. Retry to check it before admitting anyone.' : '';
+  updateSale();
+  void refreshStats();
+};
 $('back-scan').onclick = () => {
   if (!canMove() || (tab === 'scan' && controls)) return;
   selectTab('scan');
@@ -335,30 +308,35 @@ $('back-scan').onclick = () => {
 for (const key of Object.keys(tiers)) $(key).onclick = () => { tier = key; updateSale(); };
 $('minus').onclick = () => { people = Math.max(1, people - 1); updateSale(); };
 $('plus').onclick = () => { people = Math.min(10, people + 1); updateSale(); };
-$('new-sale').onclick = () => {
-  if (!checking && confirm('Leave this payment check? Confirm its outcome before charging the same customer again.')) resetSale();
+$('cash-clear').onclick = () => {
+  if (!checking && pendingCash && confirm('Leave this check? Review recent activity before logging again. This does not cancel a saved sale.')) resetCash();
 };
-$('pay').onclick = () => {
-  if ($('pay').disabled || !selling || !tier || $('sale-form').hidden) return;
-  const {name, pence} = tiers[tier];
-  const amount = pence * people;
-  pending = {saleId: crypto.randomUUID(), tier, quantity: people};
-  const description = `UPFORIT NYE 2026 Door - ${tier} x ${people} [${pending.saleId}]`;
-  localStorage.setItem(saleKey, JSON.stringify(pending));
-  const query = new URLSearchParams({
-    amount: String(amount), currency: 'gbp', description, autoprocess: 'true',
-    metadata: JSON.stringify({ufi_sale: pending.saleId, event: 'nye-2026', source: 'door', tier, quantity: String(people)})
-  });
-  // A Home Screen app has a separate cookie store. Avoid sending its callback to Safari.
-  if (!navigator.standalone) {
-    query.set('callback', location.origin + '/scan?door=return');
-    query.set('auto_return','true');
+$('cash').onclick = async () => {
+  if (checking || !selling || !tier || $('cash').disabled || !$('result').hidden) return;
+  const total = tiers[tier].pence * people;
+  if (!pendingCash && !confirm(`Received £${total/100} cash for ${people} × ${tiers[tier].name}?\n\nThis will count ${people} ${people === 1 ? 'admission' : 'admissions'}.`)) return;
+  pendingCash ??= {saleId:crypto.randomUUID(),tier,quantity:people,received:true};
+  checking = true;
+  $('cash-status').textContent='';
+  updateSale();
+  try {
+    localStorage.setItem(cashKey, JSON.stringify(pendingCash));
+    const receipt = await api('/api/scanner/cash',pendingCash,12000);
+    if (!receipt.recorded || receipt.saleId!==pendingCash.saleId || receipt.quantity!==people || receipt.amount!==total) throw Error();
+    const count = people;
+    resetCash();
+    void refreshStats();
+    result(receipt.replayed ? 'Cash already logged' : 'Cash logged', 'paid');
+    $('result-detail').textContent = receipt.replayed ?
+      `£${total/100} · ${count} recorded · Do not admit twice` : `£${total/100} cash · Admit ${count}`;
+    $('dismiss').textContent = 'Next sale';
+  } catch (error) {
+    $('cash-status').textContent = error.status === 401 ? 'Scanner access ended. Sign in again to check this sale.' :
+      [403,409,429].includes(error.status) ? error.message : 'Cash not confirmed. Retry this sale before entry.';
+  } finally {
+    checking=false;
+    updateSale();
   }
-  // Keep iOS navigation in the tap gesture. A handoff is never proof of payment.
-  $('sale-form').hidden = true;
-  $('sale-detail').textContent = `${name} × ${people} · £${amount / 100} · Check payment`;
-  $('handoff').hidden = false;
-  location.href = 'payment://new?' + query.toString().replaceAll('+', '%20');
 };
 $('camera').onclick = () => void startCamera();
 window.addEventListener('pagehide', stopCamera);
@@ -368,7 +346,6 @@ document.addEventListener('visibilitychange', () => {
     stopCamera();
     if ($('result').className === 'is-paid') $('result').hidden = true;
   }
-  else if (selling) void verifySale();
   else if (!$('scanner').hidden && !busy && $('result').hidden && !cameraFailed) void startCamera();
 });
 $('settings-content').append($('end-access'), $('management'));
@@ -377,14 +354,9 @@ async function session() {
     const data = await api('/api/scanner/session');
     $('identity').textContent = `${data.testing ? 'Testing scanner · test tickets only' : 'Live tickets'} · ${data.label}`;
     $('access').hidden = true; $('scanner').hidden = false; $('management').hidden = !data.admin; $('end-access').hidden = data.admin;
-    $('open-sales').hidden = !data.doorSales;
+    $('open-sales').hidden = !data.cashSales;
     void refreshStats();
-    if (data.doorSales) {
-      // Never trust callback status, amount or charge IDs supplied by a redirect.
-      if (new URLSearchParams(location.search).has('door')) history.replaceState(null, '', '/scan');
-      pending = JSON.parse(localStorage.getItem(saleKey) || 'null');
-      if (pending && Object.hasOwn(tiers, pending.tier)) showSales();
-    }
+    if (data.cashSales && localStorage.getItem(cashKey)) $('open-sales').onclick();
     if (data.admin) void devices().catch(() => { $('devices').textContent = 'Device list unavailable.'; });
     if (!selling) void startCamera();
   } catch (error) {$('identity').textContent = 'Scanner access needed'; $('access').hidden = false; if (error.status !== 401) result(error.message);}

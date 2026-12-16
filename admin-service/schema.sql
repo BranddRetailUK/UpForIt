@@ -64,3 +64,14 @@ CREATE TABLE IF NOT EXISTS admin_door_payments (
  amount_minor integer NOT NULL CHECK (amount_minor > 0),
  verified_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Physical receipts are independent of Stripe charges and online orders.
+CREATE TABLE IF NOT EXISTS admin_door_cash (
+  sale_id uuid PRIMARY KEY,
+  event_slug text NOT NULL,
+  operator_key text NOT NULL,
+  tier text NOT NULL CHECK (tier IN ('early','standard','late')),
+  quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 10),
+  amount_minor integer NOT NULL CHECK (amount_minor>0),
+  recorded_at timestamptz NOT NULL DEFAULT now()
+);
