@@ -13,7 +13,7 @@ async function fixture(responses=[]){
 test('successful scans hold for two seconds, preserve ticket number and ignore a held QR',async()=>{
  const f=await fixture();await f.scan('first-ticket');assert.equal(f.element('result').className,'is-success');assert.equal(f.element('ticket-number').textContent,'UFI-T-010001');assert.equal(f.timers[0].ms,2000);
  await f.scan('second-ticket');assert.equal(f.requests.length,1);
- f.timers[0].fn();assert.equal(f.element('result').hidden,true);assert.equal(f.element('scan-state').textContent,'Ready to scan');
+ f.timers[0].fn();assert.equal(f.element('result').hidden,true);assert.equal(f.element('scan-state').hidden,true);
  await f.scan('second-ticket');assert.equal(f.requests.length,1);
  f.tick(1000);await f.scan('second-ticket');assert.equal(f.requests.length,2);
 });
@@ -82,4 +82,18 @@ test('tones need no switch and suspended audio never queues a stale result',asyn
  assert.equal(f.run('notes.length'),0);
  f.run("soundContext.state='running';result('OK','success');result('No','error');result('Paid','paid')");
  assert.deepEqual([...f.run('notes')],[740,1100,210,145,740,1100]);
+});
+
+test('camera pill only appears on failure and clears on retry',async()=>{
+ const f=await fixture();
+ assert.equal(f.element('scan-state').hidden,true);
+ await f.run(`const Reader=ZXingBrowser.BrowserQRCodeReader;
+ stopCamera(); ZXingBrowser.BrowserQRCodeReader=class {async decodeFromConstraints(){throw Error('denied');}};startCamera()`);
+ assert.equal(f.element('scan-state').hidden,false);
+ await f.run('ZXingBrowser.BrowserQRCodeReader=Reader;startCamera()');
+ assert.equal(f.element('scan-state').hidden,true);
+ f.run('cameraError(cameraRun-1)');
+ assert.equal(f.element('scan-state').hidden,true);
+ f.run('cameraError(cameraRun)');
+ assert.equal(f.element('scan-state').hidden,false);
 });

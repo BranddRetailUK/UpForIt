@@ -32,7 +32,6 @@ function result(text, kind = 'error', ticket, uncertain = false) {
 function lock(value) {
   busy = value;
   for (const el of document.querySelectorAll('#manual button,#manual input')) el.disabled = value;
-  $('scan-state').textContent = value ? 'Checking ticket…' : 'Ready to scan';
 }
 function dismissResult() {
   clearTimeout(resultTimer); $('result').hidden = true; lock(false);
@@ -42,7 +41,6 @@ $('dismiss').onclick = dismissResult;
 function stopCamera() {
   $('torch').hidden = true;
   $('torch').setAttribute('aria-pressed','false');
-  $('torch').textContent = 'Torch';
   cameraRun++; controls?.stop(); controls = null;
   $('camera').hidden = false; $('camera').textContent = 'Start camera';
 }
@@ -55,13 +53,11 @@ async function scan(attempt) {
     lastScan = null;
     result(data.validationOnly ? 'Rehearsal — valid ticket' : 'Ticket checked in', data.validationOnly ? 'rehearsal' : 'success', data.ticket);
     if (data.validationOnly) $('result-detail').textContent += ' · Not admitted';
-    $('scan-state').textContent = data.validationOnly ? 'Rehearsal' : 'Checked in';
     $('manual').reset();
     if (!$('manual').hidden) manualEntry(false);
     if (!data.validationOnly) void refreshStats();
     resultTimer = setTimeout(dismissResult, 2000);
   } catch (error) {
-    $('scan-state').textContent = 'Scan paused';
     if (!error.status || error.status >= 500) {
       lastScan = attempt;
       result('Not confirmed — do not admit', 'error', null, true);
@@ -78,7 +74,7 @@ $('retry').onclick = () => {if (lastScan) {lock(false); $('result').hidden = tru
 async function startCamera() {
   if (tab !== 'scan' || !$('manual').hidden || $('scanner').hidden || controls || document.hidden || busy || !$('result').hidden) return;
   $('camera-help').hidden = true;
-  $('scan-state').textContent = 'Starting camera…';
+  $('scan-state').hidden = true;
   const run = ++cameraRun; cameraFailed = false; $('camera').hidden = true;
   try {
     const reader = new ZXingBrowser.BrowserQRCodeReader();
@@ -94,10 +90,18 @@ async function startCamera() {
     else {
       controls = active;
       prepareAudio();
-      $('scan-state').textContent = 'Ready to scan';
+      videoTrack()?.addEventListener?.('ended', () => cameraError(run), {once:true});
       $('torch').hidden = !videoTrack()?.getCapabilities?.().torch;
     }
-  } catch {if (run === cameraRun) {stopCamera(); cameraFailed = true; $('camera-help').hidden = false; $('scan-state').textContent = 'Camera unavailable'; $('camera').textContent = 'Retry camera';}}
+  } catch { cameraError(run); }
+}
+function cameraError(run) {
+  if (run !== cameraRun) return;
+  stopCamera();
+  cameraFailed = true;
+  $('camera-help').hidden = false;
+  $('scan-state').hidden = false;
+  $('camera').textContent = 'Retry camera';
 }
 const tiers = {
   early: {name: 'Early', pence: 1000},
@@ -145,7 +149,6 @@ $('torch').onclick = async () => {
     await track.applyConstraints({advanced:[{torch:enabled}]});
     if (track === videoTrack()) {
       $('torch').setAttribute('aria-pressed',String(enabled));
-      $('torch').textContent = enabled ? 'Torch on' : 'Torch';
     }
   } catch { $('torch').hidden = true; }
 };
@@ -155,7 +158,7 @@ function manualEntry(open) {
   $('manual-toggle').textContent = open ? 'Back to camera' : 'Enter ticket number';
   $('finder').hidden = open;
   $('camera-help').hidden = true;
-  if (open) { stopCamera(); $('ticket-code').focus(); }
+  if (open) { cameraFailed = false; stopCamera(); $('ticket-code').focus(); }
   else void startCamera();
 }
 $('manual-toggle').onclick = () => { if (!busy) manualEntry($('manual').hidden); };

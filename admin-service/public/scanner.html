@@ -13,7 +13,7 @@
 <button id="open-stats" aria-controls="stats"><svg viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>Stats</button>
 </nav>
 <div id="scan-panel">
-<div id="finder" class="viewfinder"><button id="torch" aria-pressed="false" class="button" hidden>Torch</button><video id="video" muted playsinline autoplay aria-label="Scan QR code with camera"></video><div class="scan-guide" aria-hidden="true"></div><button id="camera" class="camera-button" type="button">Start camera</button><span id="scan-state" role="status">Ready to scan</span></div>
+<div id="finder" class="viewfinder"><button id="torch" aria-label="Torch" aria-pressed="false" class="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v5l-3 4v8a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-8L6 8Z"/><path d="M6 7h12m-6 7v2"/></svg></button><video id="video" muted playsinline autoplay aria-label="Scan QR code with camera"></video><div class="scan-guide" aria-hidden="true"></div><button id="camera" class="camera-button" type="button">Start camera</button><span id="scan-state" role="alert" hidden>Camera unavailable</span></div>
 <p id="camera-help" hidden>Allow camera access in Settings, then try again or enter the ticket number below.</p>
 <div class="scan-tools"><button id="manual-toggle" class="button" aria-expanded="false" aria-controls="manual">Enter ticket number</button></div>
 <form id="manual" hidden class="scanner-form"><label class="sr-only" for="ticket-code">Ticket number</label><input id="ticket-code" name="code" placeholder="Number or UFI-T-010001" inputmode="numeric" autocomplete="off" required maxlength="200"><button class="button" type="submit">Check in</button></form>
