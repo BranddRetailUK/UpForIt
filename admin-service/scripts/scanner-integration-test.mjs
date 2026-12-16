@@ -80,6 +80,14 @@ try{
  assert.deepEqual(synced.counts.map(t=>t.people),[1,4,1]);
  assert.ok(synced.recent.some(r=>r.label==='Door · Main'));
  assert.equal(synced.doorSync,'disabled');
+ const groups=async()=>({data:(await list()).data.slice(0,3).map((charge,i)=>({
+   ...charge,id:'ch_group_'+i,description:String(i+2),amount:[2000,4500,8000][i],amount_captured:[2000,4500,8000][i]
+ }))});
+ await syncDirect(db,opens,groups);await syncDirect(db,opens,groups);
+ const grouped=await(await request('/api/scanner/stats')).json();
+ assert.deepEqual([grouped.total,grouped.sold,grouped.report.door,grouped.report.payments],[16,15,23500,7]);
+ assert.deepEqual(grouped.counts.map(t=>t.people),[3,7,5]);
+ assert.ok(grouped.recent.some(r=>r.label==='Door · Early' && r.people===2 && r.amount===2000));
  assert.equal((await request('/api/scanner/revoke',{id:device.id})).status,200);
  assert.equal((await scan(await fixture(),randomUUID(),deviceCookie)).status,401);
  assert.equal((await request('/api/scanner/stats',undefined,deviceCookie)).status,401);

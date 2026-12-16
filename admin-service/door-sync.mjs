@@ -6,12 +6,18 @@ export const opens = Date.parse('2026-12-31T17:00:00Z') / 1000;
 export const closes = Date.parse('2027-01-01T02:00:00Z') / 1000;
 const tierByAmount = new Map([...prices].map(([tier, amount]) => [amount,tier]));
 
-export function directTier(charge) {
+export function directSale(charge) {
   if (!(charge.created >= opens && charge.created < closes) || charge.application !== paymentApp ||
       !capturedCard(charge) || !charge.id || charge.metadata?.ufi_sale ||
       charge.metadata?.source === 'door' || /UPFORIT NYE 2026 Door - .*\[[a-f0-9-]{36}\]/i.test(charge.description || '')) return null;
-  // One direct charge is one admission. £20 is never inferred as two early tickets.
-  return tierByAmount.get(charge.amount) || null;
+  // A bare £20 is Late. Only an explicit headcount can make it two Early entries.
+  const note = (charge.description || '').trim();
+  const match = /^(?:x\s*)?(\d+)(?:\s+(?:people|tickets?|guests?))?$/i.exec(note);
+  if (!match && /\d/.test(note)) return null;
+  const quantity = match ? Number(match[1]) : 1;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) return null;
+  const tier = tierByAmount.get(charge.amount / quantity);
+  return tier ? {tier,quantity} : null;
 }
 
 export async function syncDirect(db, since, list = chargePage) {
@@ -20,14 +26,14 @@ export async function syncDirect(db, since, list = chargePage) {
     const page = await list(Math.max(opens,since), closes, cursor);
     const sales = [];
     for (const charge of page.data) {
-      const tier = directTier(charge);
-      if (tier) sales.push({sale:randomUUID(),charge:charge.id,tier,amount:charge.amount,created:charge.created});
+      const group = directSale(charge);
+      if (group) sales.push({sale:randomUUID(),charge:charge.id,...group,amount:charge.amount,created:charge.created});
     }
     if (sales.length) {
       await db.query(`INSERT INTO admin_door_payments
         (sale_id,charge_id,operator_key,event_slug,tier,quantity,amount_minor,verified_at)
-        SELECT sale,charge,'payment-app','nye-2026',tier,1,amount,to_timestamp(created)
-        FROM jsonb_to_recordset($1::jsonb) AS entries(sale uuid,charge text,tier text,amount int,created bigint)
+        SELECT sale,charge,'payment-app','nye-2026',tier,quantity,amount,to_timestamp(created)
+        FROM jsonb_to_recordset($1::jsonb) AS entries(sale uuid,charge text,tier text,quantity int,amount int,created bigint)
         ON CONFLICT (charge_id) DO NOTHING`,[JSON.stringify(sales)]);
     }
     const next = page.data.at(-1)?.id;

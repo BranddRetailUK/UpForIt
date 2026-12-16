@@ -203,7 +203,7 @@ function renderStats(data) {
   $('updated').textContent='Updated '+london(data.updated)+' UK time';
   const states = {
     scheduled:'Payment app sync scheduled · 31 Dec 5pm to 1 Jan 2am UK',
-    active:'Payment app sync active · one entry per £10, £15 or £20 payment',
+    active:'Payment app sync active · enter group size in + Description',
     checking:'Checking Payment app sales…',
     delayed:'Payment app sync delayed · totals may be incomplete',
     closed:'Payment app sales window closed',
