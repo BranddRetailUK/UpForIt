@@ -13,7 +13,7 @@
 #people{min-width:26px;text-align:center;font-size:22px}
 #sales #cash{font-size:19px;min-height:58px}
 #sales p{color:#ccc;font-size:15px;margin:8px 0 20px}
-#sales #cash-status,#sales #cash-hours{color:#ffdf00}
+#sales #cash-status{color:#ffdf00}
 #cash-status:empty{display:none}
 #result.is-paid{background:#073b20;color:#fff}
 .is-paid .result-symbol{stroke:#a9f44c}
@@ -22,7 +22,7 @@
 #result.is-paid #result-detail{color:#c2ff83;font-size:24px;font-weight:800}
 
 /* Shared Safari and installed scanner layout */
-.scanner-shell{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.scanner-shell{min-height:100dvh;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .scanner-shell header{margin-bottom:8px}
 .live-bar,.scan-tools,#stats h2,.door-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .live-bar{font-size:14px;margin:6px 0 16px}
@@ -42,8 +42,8 @@
 #manual{margin:12px 0}
 #manual button,#download{width:100%}
 #ticket-number{font-size:16px;color:#ccc;margin:14px 0}
-#camera-help,#stats p{font-size:14px;color:#ccc}
-#stats h2{margin:12px 0 4px}
+#camera-help{font-size:14px;color:#ccc}
+#stats h2{margin:12px 0 14px}
 #stats h3{font-size:18px;margin:24px 0 8px}
 .counts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .counts div{background:#232323;border-radius:14px;padding:14px 4px;text-align:center;font-size:13px}
@@ -73,8 +73,7 @@
 #stats .door-row{line-height:1.4}
 #ticket-number:empty{display:none}
 
-.payment-help summary{padding:12px 0;cursor:pointer;font-size:15px}
-#stats #door-sync{color:#ffdf00;margin:16px 0 8px}
-#stats #door-sync.warning{color:#ff858b}
+#door-tiers{margin-top:8px}
+#download{margin-top:14px}
 #door-tiers div:first-child{background:#232323;color:#fff}
 #door-tiers strong{font-size:20px}

@@ -123,7 +123,7 @@ The UI loads /api/briefing, /api/report, /api/orders and /api/section behind the
 
 ### NYE 2026 door sales
 
-**Sell** records cash only. From 5pm on 31 December to 2am on 1 January (published NYE event hours), choose Early £10, Main £15 or Late £20, set 1–10 people, tap Log cash and confirm the money received. This records the group as admitted immediately. There is no Stripe request, online order or QR. Card payments stay in Payment for Stripe and sync separately. Never log a card sale as cash.
+**Sell** records cash only. From 5pm on 31 December to 2am on 1 January (published NYE event hours), choose Early £10, Main £15 or Late £20, set 1–10 people, tap Buy tickets and confirm the money received. This records the group as admitted immediately. There is no Stripe request, online order or QR. Card payments stay in Payment for Stripe and sync separately. Never log a card sale as cash.
 
 Cash entries require an active admin or NYE door scanner session and an internet connection. Staff can see admissions and recent activity. Admins see payment amounts, cash and card totals in Stats and the CSV. Cash entries are stored with the authenticated operator and time. After an interrupted save, retry the same receipt to avoid double counting. Check recent activity before abandoning an unresolved receipt.
 

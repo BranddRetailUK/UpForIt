@@ -29,26 +29,16 @@
 <button class="button" id="late" aria-pressed="false">Late<strong>£20</strong></button>
 </div>
 <div class="sale-count">People<button class="button" id="minus" aria-label="One fewer person">−</button><output id="people">1</output><button class="button" id="plus" aria-label="One more person">+</button></div>
-<button class="button primary" id="cash" disabled>Choose a price</button>
 <p id="cash-status" role="alert"></p>
+<button class="button primary" id="cash" disabled>Buy tickets</button>
 <button class="button" id="cash-clear" hidden>Leave payment check</button>
-<p id="cash-hours">Cash logging is open from 5pm on 31 December to 2am on 1 January, UK time.</p>
-<p id="cash-info"></p>
 </div>
 </section>
 <section id="stats" hidden>
 <h2>NYE 2026 <button class="button" id="refresh">Refresh</button></h2>
-<p id="updated">Loading admissions…</p>
 <div class="counts"><div>Admitted<strong id="headcount">—</strong></div><div>Scanned<strong id="advance-count">—</strong></div><div>Door<strong id="door-count">—</strong></div></div>
-<p id="door-methods"></p>
-<p id="door-sync" role="status"></p>
 <div id="door-tiers" class="counts" hidden></div>
-<details class="payment-help"><summary>Taking card payments?</summary>
-<p>Open <strong>Products</strong> in Payment for Stripe. Select NYE Early, NYE Main or NYE Late and set the quantity. Use one price per transaction, up to 10 people.</p>
-<p>If using the keypad instead, enter the total and put the headcount in <strong>+ Description</strong>. A blank £20 sale counts as one Late entry.</p>
-</details>
 <section id="report" hidden><h3>Sales report</h3><div id="totals"></div>
-<p>Advance sales include recorded refunds. Door sales are gross. Fees and later door refunds aren’t deducted.</p>
 <button id="download" class="button">Download end-of-night CSV</button></section>
 <h3>Recent scans &amp; payments</h3><div id="activity"></div>
 </section>

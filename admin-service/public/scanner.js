@@ -203,18 +203,6 @@ function renderStats(data) {
   $('attendance').textContent=$('headcount').textContent=data.total;
   $('advance-count').textContent=data.scanned;
   $('door-count').textContent=data.sold;
-  $('door-methods').textContent=`Door admissions · ${data.cashPeople} cash · ${data.sold-data.cashPeople} card`;
-  $('updated').textContent='Updated '+london(data.updated)+' UK time';
-  const states = {
-    scheduled:'Payment app sync scheduled · 31 Dec 5pm to 1 Jan 2am UK',
-    active:'Payment app sync active · choose a product and quantity',
-    checking:'Checking Payment app sales…',
-    delayed:'Payment app sync delayed · totals may be incomplete',
-    closed:'Payment app sales window closed',
-    disabled:'Payment app sync unavailable'
-  };
-  $('door-sync').textContent=states[data.doorSync] || '';
-  $('door-sync').className=['delayed','disabled'].includes(data.doorSync)?'warning':'';
   $('door-tiers').hidden=!data.counts;
   if (data.counts) $('door-tiers').replaceChildren(...data.counts.map(({tier,people})=>{
     const item=document.createElement('div'), count=document.createElement('strong');
@@ -234,12 +222,10 @@ async function refreshStats() {
   try {
     const data=await api('/api/scanner/stats',undefined,7000);
     renderStats(data);
-    connection('Online','online');
+    connection(data.doorSync==='delayed' ? 'Card sync delayed' : 'Online','online');
   } catch (error) {
     if (error.status===401) { location.reload(); return; }
     connection(navigator.onLine===false?'Offline':'No update','offline');
-    $('door-sync').textContent='Payment app sync status unknown';
-    $('updated').textContent=snapshot?'Last update '+london(snapshot.updated)+' · totals may be stale':'No live figures. Try refreshing.';
   } finally {
     refreshing=false;
     if (refreshAgain) { refreshAgain=false; void refreshStats(); }
@@ -275,13 +261,8 @@ function updateSale() {
   $('plus').disabled = locked || people >= 10;
   const online = $('network').className === 'online';
   $('cash').disabled = checking || !tier || !online || (!pendingCash && !snapshot?.cashOpen);
-  const total = tier ? '£'+tiers[tier].pence*people/100 : '';
-  $('cash').textContent = checking ? 'Saving…' : pendingCash ? 'Retry same sale · '+total :
-    tier ? 'Log cash · '+total : 'Choose a price';
-  $('cash-hours').hidden = !!snapshot?.cashOpen || !!pendingCash;
+  $('cash').textContent = checking ? 'Saving…' : pendingCash ? 'Retry same sale' : 'Buy tickets';
   $('cash-clear').hidden = !pendingCash || checking;
-  $('cash-info').textContent = online ? 'Record cash only after receiving it. Card payments sync separately.' :
-    'Connect to the internet to log cash.';
 }
 function resetCash() {
   localStorage.removeItem(cashKey);

@@ -34,7 +34,7 @@ test('cash pauses scans and retries the same confirmed group without double subm
  f.element('open-sales').onclick();
  await f.scan('do-not-check-in');
  f.element('standard').onclick();f.element('plus').onclick();f.element('plus').onclick();
- assert.equal(f.element('cash').textContent,'Log cash · £45');
+ assert.equal(f.element('cash').textContent,'Buy tickets');
  await f.element('cash').onclick();
  assert.equal(f.requests.length,0);
  f.run('confirm=()=>true');
