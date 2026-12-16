@@ -1,3 +1,4 @@
+import {startDoorSync} from './door-sync.mjs';
 import {scannerStats} from './scanner-stats.mjs';
 import {doorEnabled,verifyDoor} from './door-payments.mjs';
 import {adTowns} from './ad-towns.mjs';
@@ -85,7 +86,7 @@ const server=createServer(async(req,res)=>{
    if(p==='/api/scanner/session'&&req.method==='GET')return json(res,200,{label:principal.deviceLabel,admin:!!principal.userId,doorSales:doorEnabled(),testing:process.env.APP_ENV==='testing'});
    if(p==='/api/scanner/stats'&&req.method==='GET'){
     if(!await rate('scanner-stats:'+(principal.scannerSessionId||principal.userId),90,1))throw httpError(429,'Please wait before refreshing.');
-    return json(res,200,await scannerStats(db,principal));
+    return json(res,200,{...await scannerStats(db,principal),doorSync:doorSync.status()});
    }
    if(p==='/api/scanner/door-payment'&&req.method==='POST'){
     if(!doorEnabled())throw httpError(503,'Live door payments unavailable.');
@@ -247,6 +248,7 @@ const server=createServer(async(req,res)=>{
 });
 server.requestTimeout=20000;server.headersTimeout=15000;
 server.listen(port,production?'0.0.0.0':'127.0.0.1',()=>console.log(`UPFORIT admin listening on port ${port}`));
+const doorSync=startDoorSync(db);
 const stopCampaignWorker=startCampaignWorker(db,origin);
 const stopPushWorker=startPushWorker(db);
-process.on('SIGTERM',()=>{stopCampaignWorker();stopPushWorker();server.close(()=>db.end().finally(()=>process.exit(0)));});
+process.on('SIGTERM',()=>{doorSync.stop();stopCampaignWorker();stopPushWorker();server.close(()=>db.end().finally(()=>process.exit(0)));});

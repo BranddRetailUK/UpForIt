@@ -25,8 +25,8 @@
 <div id="sale-form">
 <div class="price-grid" role="group" aria-label="Price per person">
 <button class="button" id="early" aria-pressed="false">Early<strong>£10</strong></button>
-<button class="button" id="standard" aria-pressed="false">Standard<strong>£15</strong></button>
-<button class="button" id="late" aria-pressed="false">Late night<strong>£20</strong></button>
+<button class="button" id="standard" aria-pressed="false">Main<strong>£15</strong></button>
+<button class="button" id="late" aria-pressed="false">Late<strong>£20</strong></button>
 </div>
 <div class="sale-count">People<button class="button" id="minus" aria-label="One fewer person">−</button><output id="people">1</output><button class="button" id="plus" aria-label="One more person">+</button></div>
 <button class="button primary" id="pay" disabled>Choose a price</button>
@@ -47,7 +47,9 @@
 <h2>NYE 2026 <button class="button" id="refresh">Refresh</button></h2>
 <p id="updated">Loading admissions…</p>
 <div class="counts"><div>Admitted<strong id="headcount">—</strong></div><div>Scanned<strong id="advance-count">—</strong></div><div>Door<strong id="door-count">—</strong></div></div>
-<p>Includes verified door groups. Exits aren’t tracked.</p>
+<p>Counts admissions, including verified groups. Exits aren’t tracked.</p>
+<p id="door-sync" role="status"></p>
+<div id="door-tiers" class="counts" hidden></div>
 <section id="report" hidden><h3>Sales report</h3><div id="totals"></div>
 <p>Advance sales include recorded refunds. Door sales are gross. Fees and later door refunds aren’t deducted.</p>
 <button id="download" class="button">Download end-of-night CSV</button></section>

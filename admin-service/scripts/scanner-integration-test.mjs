@@ -1,3 +1,5 @@
+import {syncDirect,opens} from '../door-sync.mjs';
+import {paymentApp} from '../door-payments.mjs';
 // Isolated localhost database, no provider calls and no real emails.
 import pg from 'pg';
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
@@ -68,6 +70,16 @@ try{
  assert.equal(stats.recent.length,2);
  const staff=await(await request('/api/scanner/stats',undefined,deviceCookie)).json();
  assert.equal(staff.total,4);assert.equal(staff.report,undefined);assert.ok(staff.recent.every(x=>!('amount' in x)));
+ const list=async()=>({data:[1000,1500,2000,30].map(amount=>({
+   id:'ch_mock_'+amount,application:paymentApp,created:opens,livemode:true,paid:true,captured:true,status:'succeeded',
+   amount,amount_captured:amount,amount_refunded:0,currency:'gbp',payment_method_details:{type:'card_present'}
+ }))});
+ await Promise.all([syncDirect(db,opens,list),syncDirect(db,opens,list)]);
+ const synced=await(await request('/api/scanner/stats')).json();
+ assert.deepEqual([synced.total,synced.sold,synced.report.door,synced.report.payments],[7,6,9000,4]);
+ assert.deepEqual(synced.counts.map(t=>t.people),[1,4,1]);
+ assert.ok(synced.recent.some(r=>r.label==='Door · Main'));
+ assert.equal(synced.doorSync,'disabled');
  assert.equal((await request('/api/scanner/revoke',{id:device.id})).status,200);
  assert.equal((await scan(await fixture(),randomUUID(),deviceCookie)).status,401);
  assert.equal((await request('/api/scanner/stats',undefined,deviceCookie)).status,401);

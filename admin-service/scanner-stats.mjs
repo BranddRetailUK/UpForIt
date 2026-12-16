@@ -32,14 +32,16 @@ export async function scannerStats(db, principal) {
   if (!row) throw httpError(404,'NYE event unavailable.');
   const {updated,scanned,sold} = row;
   const admin = !!principal.userId;
+  const labels={early:'Early',standard:'Main',late:'Late'};
   const recent = (row.recent || []).map(({at,label,people,amount}) => ({
-    at,people,label:amount == null ? label : 'Door · ' + label,
+    at,people,label:amount == null ? label : 'Door · ' + labels[label],
     ...(admin && amount != null ? {amount} : {})
   }));
-  const stats = {updated,scanned,sold,total:scanned+sold,recent};
+  const tiers=Object.keys(labels).map(tier => row.breakdown?.find(r=>r.tier===tier) || {tier,people:0,amount:0});
+  const stats = {updated,scanned,sold,total:scanned+sold,recent,counts:tiers.map(({tier,people})=>({tier,people}))};
   if (admin) {
     stats.report = {advance:Number(row.online),door:Number(row.takings),payments:row.payments,
-      tiers:['early','standard','late'].map(tier => row.breakdown?.find(r=>r.tier===tier) || {tier,people:0,amount:0})};
+      tiers};
   }
   return stats;
 }

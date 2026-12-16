@@ -123,11 +123,17 @@ The UI loads /api/briefing, /api/report, /api/orders and /api/section behind the
 
 ### NYE 2026 door sales
 
-On each compatible iPhone, sign into Payment for Stripe with the UPFORIT ticket account and enable Tap to Pay. Confirm the payment method and account before opening doors. In the production scanner, choose Door sales, select Early (£10), Standard (£15) or Late night (£20), adjust the group size (1–10) and tap the total. Staff choose the tier manually. Advance offers and online tickets are separate.
+On each compatible iPhone, sign into Payment for Stripe with the UPFORIT ticket account and enable Tap to Pay. Confirm the payment method and account before opening doors. For groups in the production scanner, choose Sell, select Early (£10), Main (£15) or Late (£20), adjust the group size (1–10) and tap the total. Staff choose the tier manually. Advance offers and online tickets are separate.
 
 Safari requests automatic return. From the installed Home Screen scanner switch back manually after payment. The scanner keeps a pending reference locally and checks again on return. Use one scanner tab per device. An external app redirect cannot approve entry. Only admit on the animated green confirmation, then press Next sale. If unconfirmed, use Check payment and resolve any uncertainty before retrying a charge. The check covers the most recent 100 charges in ten minutes. A lost confirmation response can show already recorded on retry. Escalate that to the door lead to avoid double admission.
 
-The existing production ADMIN Stripe key must match the app account. Each live captured card-present charge must match the unique sale reference, event, source, quantity, tier and GBP total. The scanner records verified payments once in admin_door_payments. These records are separate from QR admissions and advance sales reports and do not track subsequent refunds. Test the app handoff, metadata and return with an authorised physical iPhone payment before use.
+The existing production ADMIN Stripe key must match the app account. Scanner handoffs must match the exact live charge via the sale metadata or the Payment app description containing the unique sale reference, event, tier and quantity, with the expected GBP total. The scanner records verified payments once in admin_door_payments. These records are separate from QR admissions and advance sales reports and do not track subsequent refunds. Test the app handoff, metadata and return with an authorised physical iPhone payment before use.
+
+### Direct Payment for Stripe sales
+
+Use the UPFORIT ticket account. Each successful in-person GBP payment taken directly in Payment for Stripe from 17:00 on 31 December 2026 until 02:00 on 1 January 2027 (UK, end exclusive) counts once. £10 is Early, £15 Main and £20 Late. Take one payment per person. Do not combine guests, add tips, sell other items at these prices or run live tests at these prices during the window. Check success in the payment app for direct entry. There is no ticket QR to scan for these payments.
+
+The ADMIN process reads charges every ten seconds during the event, even with the scanner closed. It checks the Stripe application ID, live card-present capture, amount, currency and creation time. Failed, disputed and already refunded charges, scanner-tagged handoffs and other values are excluded. Repeated reads use the unique Stripe charge ID. Times shown for direct entries are payment times. Recovery rechecks the full window on startup and periodically through 24 hours after close. If sync is delayed, check Stripe before relying on totals. Later refunds do not undo physical admissions or change gross door sales.
 
 ### Door dashboard
 

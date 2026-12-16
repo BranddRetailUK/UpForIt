@@ -74,3 +74,7 @@
 #ticket-number:empty{display:none}
 #sales .payment-app{color:#ffdf00;text-decoration:underline;text-underline-offset:3px}
 .payment-help summary{padding:12px 0;cursor:pointer;font-size:15px}
+#stats #door-sync{color:#ffdf00;margin:16px 0 8px}
+#stats #door-sync.warning{color:#ff858b}
+#door-tiers div:first-child{background:#232323;color:#fff}
+#door-tiers strong{font-size:20px}

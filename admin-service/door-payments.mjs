@@ -1,18 +1,34 @@
 import {httpError} from './security.mjs';
 
-const prices = new Map([['early',1000],['standard',1500],['late',2000]]);
+export const prices = new Map([['early',1000],['standard',1500],['late',2000]]);
 export function doorEnabled() {
   return process.env.NODE_ENV === 'production' && process.env.APP_ENV === 'production'
     && !!process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_');
 }
 
-async function recentCharges(since) {
+// Stripe Connect application ID observed on the verified UPFORIT phone payment.
+// This is a public application identifier, not an API credential.
+export const paymentApp = 'ca_55LxoMsExjmikRwlsg4mVe5fPQpgb8qg';
+
+export function capturedCard(c) {
+  return c.livemode === true && c.status === 'succeeded' && c.paid === true && c.captured === true &&
+    !c.refunded && !c.disputed && c.amount_refunded === 0 && c.currency === 'gbp' &&
+    c.amount === c.amount_captured && c.payment_method_details?.type === 'card_present';
+}
+
+export async function chargePage(since, until, cursor) {
   const query = new URLSearchParams({'created[gte]':String(since),limit:'100'});
+  if (until) query.set('created[lt]',String(until));
+  if (cursor) query.set('starting_after',cursor);
   const response = await fetch('https://api.stripe.com/v1/charges?' + query, {
     headers:{Authorization:'Bearer ' + process.env.STRIPE_SECRET_KEY}, signal:AbortSignal.timeout(8000)
   });
   if (!response.ok) throw httpError(502,'Payment check unavailable.');
-  return (await response.json()).data;
+  return response.json();
+}
+
+async function recentCharges(since) {
+  return (await chargePage(since)).data;
 }
 
 export async function verifyDoor(db, principal, {saleId,tier,quantity}, list = recentCharges) {
@@ -22,12 +38,14 @@ export async function verifyDoor(db, principal, {saleId,tier,quantity}, list = r
   const amount = prices.get(tier) * quantity;
   const operator = principal.userId ? 'admin:'+principal.userId : 'scanner:'+principal.scannerSessionId;
   const since = Math.floor(Date.now()/1000) - 600;
-  const matches = (await list(since)).filter(c => c.metadata?.ufi_sale === saleId &&
-    c.created >= since && c.livemode === true && c.status === 'succeeded' && c.paid && c.captured &&
-    !c.refunded && !c.disputed && c.amount_refunded === 0 && c.currency === 'gbp' &&
-    c.amount === amount && c.amount_captured === amount && c.payment_method_details?.type === 'card_present' &&
-    c.metadata.event === 'nye-2026' && c.metadata.source === 'door' &&
-    c.metadata.tier === tier && c.metadata.quantity === String(quantity));
+  // Some Payment app versions retain the description but drop custom metadata.
+  const description = `UPFORIT NYE 2026 Door - ${tier} x ${quantity} [${saleId}]`;
+  const matches = (await list(since)).filter(c =>
+    c.created >= since && capturedCard(c) && c.amount === amount && (
+      (c.metadata?.ufi_sale === saleId && c.metadata.event === 'nye-2026' && c.metadata.source === 'door' &&
+        c.metadata.tier === tier && c.metadata.quantity === String(quantity)) ||
+      (!c.metadata?.ufi_sale && c.application === paymentApp && c.description === description)
+    ));
   if (matches.length !== 1) return {verified:false};
   // One charge can authorise one group only, even across simultaneous Safari tabs.
   const inserted = await db.query(`INSERT INTO admin_door_payments

@@ -101,8 +101,8 @@ async function startCamera() {
 }
 const tiers = {
   early: {name: 'Early', pence: 1000},
-  standard: {name: 'Standard', pence: 1500},
-  late: {name: 'Late night', pence: 2000}
+  standard: {name: 'Main', pence: 1500},
+  late: {name: 'Late', pence: 2000}
 };
 let tab = 'scan', snapshot = null, refreshing = false, refreshAgain = false;
 let soundContext;
@@ -201,6 +201,23 @@ function renderStats(data) {
   $('advance-count').textContent=data.scanned;
   $('door-count').textContent=data.sold;
   $('updated').textContent='Updated '+london(data.updated)+' UK time';
+  const states = {
+    scheduled:'Payment app sync scheduled · 31 Dec 5pm to 1 Jan 2am UK',
+    active:'Payment app sync active · one entry per £10, £15 or £20 payment',
+    checking:'Checking Payment app sales…',
+    delayed:'Payment app sync delayed · totals may be incomplete',
+    closed:'Payment app sales window closed',
+    disabled:'Payment app sync unavailable'
+  };
+  $('door-sync').textContent=states[data.doorSync] || '';
+  $('door-sync').className=['delayed','disabled'].includes(data.doorSync)?'warning':'';
+  $('door-tiers').hidden=!data.counts;
+  if (data.counts) $('door-tiers').replaceChildren(...data.counts.map(({tier,people})=>{
+    const item=document.createElement('div'), count=document.createElement('strong');
+    count.textContent=people;
+    item.append(tiers[tier].name+' £'+tiers[tier].pence/100,count);
+    return item;
+  }));
   $('report').hidden=!data.report;
   $('totals').replaceChildren(...(data.report?reportRows(data).map(([label,n])=>metric(label,pounds(n))):[]));
   $('activity').replaceChildren(...data.recent.map(r=>metric(london(r.at),r.label+(r.people>1?' · '+r.people+' people':'')+(r.amount==null?'':' · '+pounds(r.amount)))));
@@ -217,6 +234,7 @@ async function refreshStats() {
   } catch (error) {
     if (error.status===401) { location.reload(); return; }
     connection(navigator.onLine===false?'Offline':'No update','offline');
+    $('door-sync').textContent='Payment app sync status unknown';
     $('updated').textContent=snapshot?'Last update '+london(snapshot.updated)+' · totals may be stale':'No live figures. Try refreshing.';
   } finally {
     refreshing=false;
@@ -226,7 +244,7 @@ async function refreshStats() {
 $('refresh').onclick=refreshStats;
 $('download').onclick=()=>{
   if (!snapshot?.report || $('download').disabled) return;
-  const rows=[['NYE 2026','As of UTC',snapshot.updated],['Admissions','People'],['Advance scans',snapshot.scanned],
+  const rows=[['NYE 2026','As of UTC',snapshot.updated],['Payment app sync',snapshot.doorSync],['Admissions','People'],['Advance scans',snapshot.scanned],
     ['Verified door entries',snapshot.sold],['Total admitted',snapshot.total],['Sales','GBP'],
     ...reportRows(snapshot).map(([name,n])=>[name,(n/100).toFixed(2)]),
     ['Advance after recorded refunds. Door gross. Fees and later door refunds excluded.']];
@@ -324,8 +342,8 @@ $('pay').onclick = () => {
   if ($('pay').disabled || !selling || !tier || $('sale-form').hidden) return;
   const {name, pence} = tiers[tier];
   const amount = pence * people;
-  const description = `UPFORIT NYE 2026 Door - ${name} x ${people}`;
   pending = {saleId: crypto.randomUUID(), tier, quantity: people};
+  const description = `UPFORIT NYE 2026 Door - ${tier} x ${people} [${pending.saleId}]`;
   localStorage.setItem(saleKey, JSON.stringify(pending));
   const query = new URLSearchParams({
     amount: String(amount), currency: 'gbp', description, autoprocess: 'true',
