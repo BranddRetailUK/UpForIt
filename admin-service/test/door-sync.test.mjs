@@ -29,7 +29,7 @@ test('direct sync paginates, clamps the window and stores no customer informatio
     async(start,end,cursor)=>{
       assert.deepEqual([start,end],[opens,closes]);
       return cursor?{data:[{...direct,id:'ch_next'}]}:{has_more:true,data:[{...direct,email:'private'}]};
-    });
+    },async()=>new Map());
   assert.deepEqual(saved.map(s=>s.charge),['ch_mock','ch_next']);
   assert.ok(!JSON.stringify(saved).includes('private'));
 });
@@ -53,4 +53,33 @@ test('one transaction can admit a same-price group without guessing ambiguous to
   assert.deepEqual(read(3000,'3'),{tier:'early',quantity:3});
   for (const [amount,note] of [[3000,''],[2000,'3'],[2000,'0'],[2500,'2'],[11000,'11'],[2000,'2.0'],[4000,'2+2']])
     assert.equal(read(amount,note),null);
+});
+
+import {catalogue,paidInvoices,linkedInvoice} from '../door-catalogue.mjs';
+test('product cart quantities resolve using a linked invoice or product description',async()=>{
+  for(const [index,item] of catalogue.entries()) {
+    for(const quantity of [1,2,3,10]) {
+      const amount=[1000,1500,2000][index]*quantity;
+      const charge={...direct,amount,amount_captured:amount,payment_intent:'pi_mock'};
+      const invoice={id:'in_mock',livemode:true,status:'paid',currency:'gbp',amount_paid:amount,total:amount,
+        payments:{data:[{status:'paid',payment:{payment_intent:'pi_mock'}}]},
+        lines:{data:[{amount,quantity,pricing:{price_details:{product:item.product,price:item.price}}}]}};
+      const invoices=await paidInvoices(opens,closes,async()=>({ok:true,json:async()=>({data:[invoice]})}));
+      const group={tier:item.tier,quantity};
+      assert.deepEqual(directSale(charge,linkedInvoice(charge,invoices)),group);
+      for (const description of [item.name,item.name+' × '+quantity,quantity+'x '+item.name])
+        assert.deepEqual(directSale({...charge,description}),group);
+      for(const change of [{status:'draft'},{currency:'eur'},{amount_paid:amount-1},{lines:{has_more:true}},{lines:{data:[]}}])
+        assert.equal(directSale(charge,{...invoice,...change}),null);
+    }
+  }
+  assert.equal(directSale({...direct,description:'NYE Early x 3'}),null);
+  assert.equal(directSale({...direct,metadata:{invoice_id:'in_pending'}}),null);
+});
+test('paid invoice matches by exact charge reference, not amount',async()=>{
+  const invoices=await paidInvoices(opens,closes,async()=>({ok:true,json:async()=>({data:[
+    {id:'in_one',metadata:{charge_id:direct.id}},{id:'in_two',metadata:{charge_id:'ch_other'}}
+  ]})}));
+  assert.equal(linkedInvoice(direct,invoices).id,'in_one');
+  assert.equal(linkedInvoice({...direct,id:'ch_missing'},invoices),undefined);
 });

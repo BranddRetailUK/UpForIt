@@ -74,7 +74,7 @@ try{
    id:'ch_mock_'+amount,application:paymentApp,created:opens,livemode:true,paid:true,captured:true,status:'succeeded',
    amount,amount_captured:amount,amount_refunded:0,currency:'gbp',payment_method_details:{type:'card_present'}
  }))});
- await Promise.all([syncDirect(db,opens,list),syncDirect(db,opens,list)]);
+ await Promise.all([syncDirect(db,opens,list,async()=>new Map()),syncDirect(db,opens,list,async()=>new Map())]);
  const synced=await(await request('/api/scanner/stats')).json();
  assert.deepEqual([synced.total,synced.sold,synced.report.door,synced.report.payments],[7,6,9000,4]);
  assert.deepEqual(synced.counts.map(t=>t.people),[1,4,1]);
@@ -83,11 +83,18 @@ try{
  const groups=async()=>({data:(await list()).data.slice(0,3).map((charge,i)=>({
    ...charge,id:'ch_group_'+i,description:String(i+2),amount:[2000,4500,8000][i],amount_captured:[2000,4500,8000][i]
  }))});
- await syncDirect(db,opens,groups);await syncDirect(db,opens,groups);
+ await syncDirect(db,opens,groups,async()=>new Map());await syncDirect(db,opens,groups,async()=>new Map());
  const grouped=await(await request('/api/scanner/stats')).json();
  assert.deepEqual([grouped.total,grouped.sold,grouped.report.door,grouped.report.payments],[16,15,23500,7]);
  assert.deepEqual(grouped.counts.map(t=>t.people),[3,7,5]);
  assert.ok(grouped.recent.some(r=>r.label==='Door · Early' && r.people===2 && r.amount===2000));
+ // A delayed itemised invoice corrects the initially bare £20 without duplicating revenue.
+ const earlyInvoice={livemode:true,status:'paid',currency:'gbp',total:2000,amount_paid:2000,
+   lines:{data:[{quantity:2,amount:2000,pricing:{price_details:{product:'prod_Vp4iT5Of48ri37'}}}]}};
+ await syncDirect(db,opens,list,async()=>new Map([['ch_mock_2000',earlyInvoice]]));
+ const corrected=await(await request('/api/scanner/stats')).json();
+ assert.deepEqual([corrected.total,corrected.report.door,corrected.report.payments],[17,23500,7]);
+ assert.deepEqual(corrected.counts.map(t=>t.people),[5,7,4]);
  assert.equal((await request('/api/scanner/revoke',{id:device.id})).status,200);
  assert.equal((await scan(await fixture(),randomUUID(),deviceCookie)).status,401);
  assert.equal((await request('/api/scanner/stats',undefined,deviceCookie)).status,401);
