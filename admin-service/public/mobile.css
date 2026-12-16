@@ -80,3 +80,28 @@
  .mobile-admin .report-cols{grid-template-columns:minmax(0,1fr)}
  .mobile-admin .report-bar{position:sticky}
 }
+
+/* Keep dashboard controls and figures aligned at phone widths. */
+.mobile-admin .page-heading .actions:empty{display:none}
+.mobile-admin .page-heading .actions select,.mobile-admin .pickers select,.mobile-admin .plot-head select,.mobile-admin #order-filters select{
+ height:44px;min-height:44px;padding:0 8px;border:1px solid #474747;border-radius:8px;background:#191919;color:#fff;font-size:13px
+}
+.mobile-admin .plot-head select:last-child{color:#80ceff}
+.mobile-admin .stat,.mobile-admin .metric{
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;
+ min-height:88px;min-width:0;padding:13px;border-radius:12px;container-type:inline-size
+}
+.mobile-admin .stat-value,.mobile-admin .metric strong{font-size:clamp(16px,15cqi,26px);letter-spacing:-.8px;line-height:1.15;margin:0}
+.mobile-admin .metric small{font-size:12px}
+.mobile-admin .report-bar{padding-top:0;margin-bottom:10px}
+.mobile-admin #order-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mobile-admin #order-filters input{grid-column:1/-1;font-size:16px}
+.mobile-admin #order-filters select{width:100%}
+.mobile-admin .toolbar>.search{padding:0 8px;border-radius:10px;min-width:0}
+.mobile-admin .toolbar .search input{min-width:0;min-height:44px;padding:0}
+.mobile-admin .mobile-dock span{font-size:11px}
+@media(max-width:360px){
+ .mobile-admin main{padding-inline:12px}
+ .mobile-admin .stat,.mobile-admin .metric{padding:10px}
+ .mobile-admin #order-filters .button{padding-inline:5px}
+}

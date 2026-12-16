@@ -60,7 +60,7 @@ function mobileShell(content){
 }
 function mobileMore(){
  const links=[['bucket','bucket','Blackley’s Bucket'],['activity','clock','Activity log'],['signups','mail','Email sign-ups'],['campaigns','speaker','Email campaigns'],['competition','music','Mix competition'],['notifications','bell','Notifications'],['settings','settings','Settings']];
- return '<h1 class="sr-only">More</h1><div class="mobile-more">'+links.map(([id,ic,title])=>`<a href="#${id}">${icon(ic)}<span>${title}</span></a>`).join('')+`<a href="/scan" target="_blank" rel="noopener">${icon('ticket')}<span>UpForIt SCANNER</span></a><a href="/ticket-test" target="_blank" rel="noopener">${icon('check')}<span>Live paid ticket test</span></a><button data-action="install-info">${icon('download')}<span>Add to Home Screen</span></button><button data-action="refresh">${icon('chart')}<span>Refresh live data</span></button><button data-action="logout">${icon('logout')}<span>Sign out</span></button></div><p class="mobile-user">${escape(user.display_name)} · Administrator</p>`;
+ return '<h1 class="sr-only">More</h1><div class="mobile-more">'+links.map(([id,ic,title])=>`<a href="#${id}">${icon(ic)}<span>${title}</span></a>`).join('')+`<a href="/scan" target="_blank" rel="noopener">${icon('ticket')}<span>UpForIt SCANNER</span></a><a href="/ticket-test" target="_blank" rel="noopener">${icon('check')}<span>Live paid ticket test</span></a><button data-action="install-info">${icon('download')}<span>Add to Home Screen</span></button><button data-action="refresh">${icon('chart')}<span>Refresh live data</span></button><button data-action="logout">${icon('logout')}<span>Sign out</span></button></div><p class="mobile-user">${escape(user.display_name)}</p>`;
 }
 let tab='Performance',compare='',sortMetric='spend',descending=true,event='',sectionSeq=0,orderSeq=0;
 let orderFilter={},orderList=null,section=null,loadError='';
@@ -124,7 +124,7 @@ function totals(report,traffic){
 }
 function card(key,value,before,active,interactive=true){
  const label=value==null?'—':['revenue','average','spend','cost'].includes(key)?money(value):key==='depth'?value.toFixed(2):fmt(value);
- const delta=before==null||value==null?'':before===value?'No change':!before?'New':(value>before?'↑ ':'↓ ')+pct(Math.abs(value-before),before);
+ const delta=before==null||value==null||before===value?'':!before?'New':(value>before?'↑ ':'↓ ')+pct(Math.abs(value-before),before);
  const click=interactive&&graphable.includes(key);
  const tag=click?'button':'div';
  return `<${tag} class="metric ${active===key?'chosen':''}" ${click?`data-kpi="${key}" aria-pressed="${active===key}"`:''}><span>${metrics[key]}</span><strong>${label}</strong>${delta?`<small class="${value>before?'up':value<before?'down':''}">${delta}</small>`:''}</${tag}>`;
@@ -138,28 +138,27 @@ function graph(key,mode){
  const values=ads&&meta?.state==='ready'?{...meta.all,cost:meta.all.landingViews?meta.all.spend/meta.all.landingViews:null}:current;
  const cards=`<div class="metrics">${keys.map(k=>card(k,values[k],ads||web&&(r?.priorTraffic?.incomplete||r?.traffic?.incomplete)?null:prior[k],attr?'':key,!attr)).join('')}</div>`;
  const custom=state.period==='custom';
- const caption=r?.range?note(`${time(r.range.since)} – ${time(r.range.until)} UK · vs previous period of equal length · Updated ${time(r.updatedAt)}`):'';
  const props={compact:mobile,rows:r?.rows||[],traffic:r?.traffic,selected:key,context:route,selection:state,adSeries:state.ads,compare,result:r||{state:'loading'}};
  const html=kpiChart(props);
  const form=custom?html.slice(0,html.indexOf('</form>')+7):'';
  const plot=html.slice(form.length);
  if(r?.state!=='ready')return form+'<div class="panel waiting">'+plot+'</div>';
  if(ads&&meta?.state!=='ready')return form;
- if(attr)return form+caption+cards+attribution(r.sources||[]);
+ if(attr)return form+cards+attribution(r.sources||[]);
  const waiting=(!state.ads&&['spend','clicks','impressions'].includes(key));
  const chart=`<section class="panel kpi-panel"><div class="plot-head">${selector('Metric',selectable,key)}${selector('Compare',['',...selectable.filter(k=>k!==key)],compare)}</div>
  ${waiting?'<p class="waiting">Loading Meta graph…</p>':plot}
  ${compare&&['spend','clicks','impressions'].includes(compare)&&state.ads?.state!=='ready'?note(state.ads?'Meta comparison unavailable.':'Loading Meta comparison…'):''}</section>`;
- return form+caption+cards+(overview?cols(chart,inventory()):chart);
+ return form+cards+(overview?cols(chart,inventory()):chart);
 }
 function inventory(){
  const m=data.metrics,e=data.event;if(!e)return panel('Inventory','No event selected.');
  const remaining=Math.max(0,e.target-m.issued_tickets);
  const forecast=e.days>0?Math.round(m.issued_tickets+m.pace/7*e.days):null;
- return panel('Event to date',pair('Customer tickets',m.issued_tickets)+pair('After refunds',money(m.revenue_minor/100))+
+ return panel('Event to date',pair('Event',date(e.starts_at))+pair('Sales',e.sales_open&&e.status==='published'&&Date.parse(e.ends_at)>Date.now()?'Enabled':'Closed')+pair('Customer tickets',m.issued_tickets)+pair('After refunds',money(m.revenue_minor/100))+
  (e.target?`<progress max="${e.target}" value="${Math.min(e.target,m.issued_tickets)}" aria-label="Ticket target"></progress>`+pair('To target',fmt(remaining))+(e.days>0?pair('Needed per day',Math.ceil(remaining/e.days)):''):'')+
- (forecast!==null?pair('Projected tickets',forecast)+note(`At the last 7 days’ pace (${m.pace} tickets). Estimate only.`):pair('Checked in',m.checked_in))+
- `<details><summary>${e.target?'Edit target · '+fmt(e.target):'Set a sales target'}</summary><form id="goal">${note('Planning only. Zero removes the target. Checkout limits stay unchanged.')}<input aria-label="Ticket target" type="number" min="0" max="10000000" required value="${e.target||''}"><button class="button">Save</button></form></details>`);
+ (forecast!==null?pair('Projected tickets',forecast):pair('Checked in',m.checked_in))+
+ `<details><summary>${e.target?'Edit target · '+fmt(e.target):'Set a sales target'}</summary><form id="goal">${note('Enter 0 to remove the target.')}<input aria-label="Ticket target" type="number" min="0" max="10000000" required value="${e.target||''}"><button class="button">Save</button></form></details>`);
 }
 function alerts(){
  return workerHealthNotice()+(data.metrics.attention?`<a class="notice" data-attention href="#tickets">${data.metrics.attention} customer orders need attention →</a>`:'');
@@ -167,15 +166,14 @@ function alerts(){
 const spendPair=a=>pair('Meta spend',`<span data-spend>${a?.state==='ready'?money(a.all.spend):a?'Unavailable':'Loading…'}</span>`);
 function overview(){
  const e=data.event,r=charts.overview.result,a=charts.overview.ads;
- return heading('',escape(e?.title||'Overview'),eventPicker()+kpiPeriodControl('overview',charts.overview))+
- note(e?`${date(e.starts_at)} · ${e.days>0?e.days+(e.days===1?' day':' days')+' to go':e.days===0?'Event day':'Past event'} · ${e.sales_open&&e.status==='published'&&Date.parse(e.ends_at)>Date.now()?'Sales enabled':'Sales closed'}`:'No event configured')+
+ return heading('',mobile?'Overview':escape(e?.title||'Overview'),eventPicker()+kpiPeriodControl('overview',charts.overview))+
+ (e?'':note('No event configured'))+
  alerts()+graph(kpi,'Overview')+cols(panel('Latest paid orders',(data.orders.map(o=>`<button class="order-link" data-action="order" data-id="${o.id}"><span>${escape(o.display_name||o.order_number)}<small>${time(o.paid_at)} · ${escape(orderSource(o))}</small></span><b>${money((o.total_minor-o.refunded_minor)/100)}</b></button>`).join('')||note('No paid orders yet.'))+
- '<a class="text-link" data-all-orders href="#tickets">All orders →</a>'),panel('Marketing snapshot',pair('Site visits',r?.traffic?.visits??'—')+pair('Visitors',r?.traffic?.visitors??'—')+spendPair(a)+note('Sitewide · selected period · consented traffic · Meta reports whole hours')+pair('New accounts · 7 days',data.metrics.accounts)+'<a class="text-link" href="#analytics">Explore analytics →</a>'))+
- note('Tracked live tests and simulations excluded. Revenue is after refunds, before fees. Tickets include free admissions.');
+ '<a class="text-link" data-all-orders href="#tickets">All orders →</a>'),panel('Marketing snapshot',pair('Site visits',r?.traffic?.visits??'—')+pair('Visitors',r?.traffic?.visitors??'—')+spendPair(a)+pair('New accounts · 7 days',data.metrics.accounts)+'<a class="text-link" href="#analytics">Explore analytics →</a>'));
 }
 function attribution(rows){
  const n=rows.reduce((s,r)=>s+r.orders,0),covered=k=>rows.reduce((s,r)=>s+(r[k]?r.orders:0),0);
- return panel('Recorded sources',pair('With a source',covered('source')+' / '+n)+pair('With a campaign ID',covered('campaign_id')+' / '+n)+note('Latest consented visit within 30 days. A recorded source does not establish ad causation. Revenue below covers currently paid orders only.')+
+ return panel('Recorded sources',pair('With a source',covered('source')+' / '+n)+pair('With a campaign ID',covered('campaign_id')+' / '+n)+
  `<div class="table-wrap"><table><thead><tr><th>Source / campaign</th><th>Orders</th><th>Tickets</th><th>Revenue</th><th>Avg order</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escape(r.source||'Unrecorded')}<small>${escape(r.campaign||r.campaign_id||'')}</small></td><td>${r.orders}</td><td>${r.tickets}</td><td>${money(r.revenue)}</td><td>${money(r.revenue/r.orders)}</td></tr>`).join('')||empty('No paid orders.')}</tbody></table></div>`);
 }
 function analytics(){
@@ -185,9 +183,9 @@ function analytics(){
  const top=header+graph(analyticsKpi,tab);
  if(r?.state!=='ready'||tab==='Attribution')return top;
  if(ads)return top+metaReport();
- if(web)return top+note('Consented sitewide traffic. Visitors are unique browser IDs.'+(r.traffic?.incomplete?' Tracking started during or after this range.':''))+trafficReport();
- return top+cols(panel('Checkout outcomes',pair('Started',r.started)+pair('Stripe session recorded',r.sessions)+pair('Reached payment',r.completed+' · '+pct(r.completed,r.started))+pair('Expired / pending / failed',[r.expired,r.pending,r.failed].join(' / '))+note('Paid-price attempts created in this period. Includes repeat attempts and later refunds.')),
- panel('Acquisition',pair('Sitewide visits',r.traffic?.visits??'—')+spendPair(state.ads)+note('Sales use payment time for the selected event. Traffic and advertising cover the whole site and included campaigns. Meta uses whole hours. Revenue deducts refunds before fees.')));
+ if(web)return top+(r.traffic?.incomplete?note('Partial traffic data for this period.'):'')+trafficReport();
+ return top+cols(panel('Checkout outcomes',pair('Started',r.started)+pair('Stripe session recorded',r.sessions)+pair('Reached payment',r.completed+' · '+pct(r.completed,r.started))+pair('Expired / pending / failed',[r.expired,r.pending,r.failed].join(' / '))),
+ panel('Acquisition',pair('Sitewide visits',r.traffic?.visits??'—')+spendPair(state.ads)));
 }
 function activity(){
  return heading('','Activity log')+panel('Latest 100 admin actions',data.activity.map(r=>pair(escape(r.action),escape(r.actor)+' · '+time(r.created_at))).join('')||note('No recent actions.'));
@@ -211,29 +209,27 @@ function tickets(){
  <div class="table-footer"><button class="button" data-page="${list.page-1}" ${list.page?'':'disabled'}>Previous</button><span>${list.total} results · Page ${list.page+1}</span><button class="button" data-page="${list.page+1}" ${(list.page+1)*25>=list.total?'disabled':''}>Next</button></div>`:note(escape(list?.error||'Loading orders…'));
  const doorExport=!mobile && data.event?.slug==='nye-2026' ? '<a class="button" href="/api/door-report.csv">End-of-night CSV</a>' : '';
  return heading('','Tickets & orders',eventPicker()+'<a class="button" href="/scan">Check-in</a>'+doorExport)+alerts()+
- note('Event to date · Customer totals exclude tests regardless of list filters')+
  `<section class="stats">${stat('Paid orders',fmt(m.paid_orders),'ticket')}${stat('Issued',fmt(m.issued_tickets),'ticket')}${stat('Net revenue',money(m.revenue_minor/100),'pound')}${stat('Checked in',fmt(m.checked_in),'check')}</section>`+
- panel('Orders',filters+table)+cols(panel('Inventory',data.tiers.map(t=>pair(escape(t.name)+' · '+money(t.price_minor/100)+(t.is_active?'':' · inactive'),t.sold+' issued'+(t.capacity==null?' · uncapped':' · '+Math.max(0,t.capacity-t.allocated)+' available'))).join('')+note('Available stock accounts for pending orders, refund reviews and tests.')),panel('Reconciliation',pair('Paid tests',m.tests)+pair('Tests after refunds',money(m.test_minor/100))+pair('Including tests',money((Number(m.revenue_minor)+Number(m.test_minor))/100))+'<a class="text-link" href="/ticket-test">Live paid test →</a>'));
+ panel('Orders',filters+table)+cols(panel('Inventory',data.tiers.map(t=>pair(escape(t.name)+' · '+money(t.price_minor/100)+(t.is_active?'':' · inactive'),t.sold+' issued'+(t.capacity==null?' · uncapped':' · '+Math.max(0,t.capacity-t.allocated)+' available'))).join('')),panel('Reconciliation',pair('Paid tests',m.tests)+pair('Tests after refunds',money(m.test_minor/100))+pair('Including tests',money((Number(m.revenue_minor)+Number(m.test_minor))/100))+'<a class="text-link" href="/ticket-test">Live paid test →</a>'));
 }
 function adTownPanel(report){
- const title='Ad visits by town · Bletchley +40 km';
+ const title='Estimated ad visits by town · Bletchley +40 km';
  if(!report)return panel(title,note('Town reporting is temporarily unavailable.'));
  const {inside,outside,unknown,towns}=report,located=inside+outside;
- const summary=`<div class="campaign-values">${pair('Visits',fmt(located+unknown))}${pair('Within 40 km',fmt(inside))}${pair('Beyond 40 km',fmt(outside))}${pair('Unknown',fmt(unknown))}</div>`;
+ const summary=`<div class="campaign-values">${pair('Visits',fmt(located+unknown))}${pair('Within 40 km',fmt(inside)+(located?' · '+pct(inside,located):''))}${pair('Beyond 40 km',fmt(outside))}${pair('Unknown',fmt(unknown))}</div>`;
  const list=towns.map(t=>`<li><strong>${escape(t.town)}</strong><span class="${t.inside?'local-town':''}">${t.km.toFixed(1)} km · ${t.inside?'Within':'Beyond'}</span><b>${fmt(t.visits)}</b></li>`).join('');
  return panel(title,summary+
-  (located?note(`${pct(inside,located)} of located visits were within 40 km of Bletchley.`)+
+  (located?
   `<div class="town-list" tabindex="0" aria-label="Town distances and visits"><div><span>Town</span><span>From Bletchley</span><span>Visits</span></div><ul>${list}</ul></div>`:
   note(unknown?'No town could be estimated for these visits.':'No tagged website visits recorded for this selection. Tracking began on 16 December 2026.'))+
-  note('Counts one consented website visit per session per tagged Meta campaign. Excludes in-app views and likes. Distances are straight-line estimates from IP locations. Mobile networks and VPNs can put a visit outside the radius even when the visitor is local. <a class="text-link" href="https://db-ip.com">IP Geolocation by DB-IP</a>'));
+  '<a class="text-link" href="https://db-ip.com">IP Geolocation by DB-IP</a>');
 }
 function campaignsReport(){
  const a=meta.all;
  const sorted=[...meta.campaigns].sort((a,b)=>(a[sortMetric]-b[sortMetric])*(descending?-1:1));
  const columns=['spend','clicks','impressions','landingViews'];
  const sort=columns.map(k=>`<button data-sort="${k}" aria-pressed="${sortMetric===k}">${metrics[k]}${sortMetric===k?descending?' ↓':' ↑':''}</button>`).join('');
- return note(`${escape(meta.range.since)} – ${escape(meta.range.until)} · Meta calendar days · Updated ${time(meta.updatedAt)} · Retired campaigns excluded`)+
- adTownPanel(meta.adTowns)+
+ return adTownPanel(meta.adTowns)+
  panel('Campaigns',`<div class="report-tabs">${sort}</div>`+sorted.map(c=>{
  const ads=meta.ads?.rows?.filter(ad=>ad.campaignId===c.id)||[];
  return `<details class="campaign-row"><summary><strong>${escape(c.name)}</strong><small>${escape([c.status,c.objective].filter(Boolean).join(' · ').replaceAll('_',' '))}</small><div class="campaign-values">${columns.map(k=>pair(metrics[k],k==='spend'?money(c[k]):fmt(c[k]))).join('')}</div></summary>${meta.ads?.state==='ready'?metaAdsReport(ads):note('Ad details unavailable.')}</details>`;
@@ -281,10 +277,10 @@ function workerHealthNotice(){
  return messages.length||data.emailQueue?.overdue?`<div class="notice" role="status">${messages.length?`Worker attention needed: ${escape(messages.join(', '))}. `:''}${data.emailQueue?.overdue?`${data.emailQueue.overdue} emails overdue by more than five minutes. `:''}Check worker logs before resending tickets.</div>`:'';
 }
 function orderSource(o){const a=o.source_attribution;if(!a)return o.meta_consent_granted?'Not recorded':'Not recorded — no consent';const names={fb:'Facebook',ig:'Instagram',facebook:'Facebook',instagram:'Instagram',direct:'Direct / unknown',search:'Search'};return (names[a.source]||a.source)+(a.medium==='paid_social'?' · Paid social':'');}
-function orderSourceDetail(o){const a=o.source_attribution;if(!a)return `<p>Source: ${escape(orderSource(o))}</p>`;return `<h3>Recorded visit source</h3><p>${escape(orderSource(o))}</p>${[['Medium',a.medium],['Campaign',a.campaign],['Campaign ID',a.campaignId],['Ad ID / content',a.content],['Ad set ID',a.adsetId],['Placement',a.placement],['Referring website',a.referrerHost],['Landing page',a.landingPath],['Captured',time(a.capturedAt)]].filter(([,v])=>v).map(([k,v])=>`<p>${escape(k)}: ${escape(v)}</p>`).join('')}<p class="tiny">Latest consented tagged or referred visit within 30 days. Direct returns preserve it. Browser-reported evidence; not proof of an ad-caused sale.</p>`;}
+function orderSourceDetail(o){const a=o.source_attribution;if(!a)return `<p>Source: ${escape(orderSource(o))}</p>`;return `<h3>Recorded visit source</h3><p>${escape(orderSource(o))}</p>${[['Medium',a.medium],['Campaign',a.campaign],['Campaign ID',a.campaignId],['Ad ID / content',a.content],['Ad set ID',a.adsetId],['Placement',a.placement],['Referring website',a.referrerHost],['Landing page',a.landingPath],['Captured',time(a.capturedAt)]].filter(([,v])=>v).map(([k,v])=>`<p>${escape(k)}: ${escape(v)}</p>`).join('')}`;}
 function campaignControl(){return `<select id="meta-campaign" aria-label="Filter analytics by campaign"><option value="">All campaigns</option>${campaignOptions.map(c=>`<option value="${escape(c.id)}" ${campaignId===c.id?'selected':''}>${escape(c.name)}</option>`).join('')}</select>`;}
 
-function metaAdsReport(rows){if(!meta.ads)return '';if(meta.ads.state!=='ready')return '<section class="panel"><h2>Ads</h2><p class="empty">Individual ads are temporarily unavailable. Campaign totals remain available.</p></section>';return `<section class="panel"><div class="panel-head"><h2>Ads</h2><span class="tiny">${rows.length} ads · includes scheduled and in-review ads</span></div><div class="table-wrap"><table><thead><tr><th>Ad</th><th>Status</th><th>Starts · London time</th><th>Pixel</th><th>Spend</th><th>Impressions</th><th>Link clicks</th></tr></thead><tbody>${rows.map(a=>{const future=a.startTime&&Date.parse(a.startTime)>Date.now();const status=a.status==='ACTIVE'&&future?'Scheduled':(a.status||'UNKNOWN').toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());return `<tr><td>${escape(a.name)}<div class="tiny">${escape(a.campaignName)}</div></td><td>${badge(status)}</td><td>${a.startTime?escape(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(a.startTime))):'—'}</td><td>${a.pixelId?escape(a.pixelId):'—'}</td><td>${money(a.spend)}</td><td>${fmt(a.impressions)}</td><td>${fmt(a.clicks)}</td></tr>`;}).join('')||empty('No ads.',7)}</tbody></table></div></section>`;}
+function metaAdsReport(rows){if(!meta.ads)return '';if(meta.ads.state!=='ready')return '<section class="panel"><h2>Ads</h2><p class="empty">Individual ads are temporarily unavailable. Campaign totals remain available.</p></section>';return `<section class="panel"><div class="panel-head"><h2>Ads</h2></div><div class="table-wrap"><table><thead><tr><th>Ad</th><th>Status</th><th>Starts · London time</th><th>Pixel</th><th>Spend</th><th>Impressions</th><th>Link clicks</th></tr></thead><tbody>${rows.map(a=>{const future=a.startTime&&Date.parse(a.startTime)>Date.now();const status=a.status==='ACTIVE'&&future?'Scheduled':(a.status||'UNKNOWN').toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());return `<tr><td>${escape(a.name)}<div class="tiny">${escape(a.campaignName)}</div></td><td>${badge(status)}</td><td>${a.startTime?escape(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(a.startTime))):'—'}</td><td>${a.pixelId?escape(a.pixelId):'—'}</td><td>${money(a.spend)}</td><td>${fmt(a.impressions)}</td><td>${fmt(a.clicks)}</td></tr>`;}).join('')||empty('No ads.',7)}</tbody></table></div></section>`;}
 function metaReport(){let html='';if(!meta||meta.state==='loading')return html+'<section class="panel"><p class="empty" role="status">Loading Meta reporting…</p></section>';if(meta.state!=='ready')return html+`<p class="empty" role="status">${meta.state==='not_configured'?'Meta reporting is not configured.':meta.reason==='authorization'?'Meta reporting token is invalid or expired. Renew the Marketing API token to reconnect.':meta.reason==='permissions'?'Meta reporting token cannot read this ad account. Check account access and ads_read permission.':meta.reason==='rate_limit'?'Meta rate limit reached. Retry shortly.':'Meta reporting is temporarily unavailable. Retry shortly.'}</p>${button('Retry','retry-meta')}`;return campaignsReport();}
 function metaBreakdown(title,key){
  const report=meta.breakdowns?.[key];
@@ -310,7 +306,7 @@ function trafficReport(){
 }
 // ISO UTC input avoids daylight-saving ambiguities when saving competition deadlines.
 const inputDate=d=>new Date(d).toISOString().slice(0,16);
-function settingsPage(){const s=data.settings;return heading('Manage / Controls','Settings')+`<div class="columns"><section class="panel"><div class="panel-head"><h2>NYE 2026 competition</h2></div>${s?`<form id="settings-form"><div class="settings-body"><div class="switch-row"><h3>Accept submissions</h3><input type="checkbox" class="switch" name="submissions" aria-label="Accept submissions" ${s.submissions_open?'checked':''}></div><div class="switch-row"><h3>Open voting</h3><input type="checkbox" class="switch" name="voting" aria-label="Open voting" ${s.voting_open?'checked':''}></div></div><div class="form-grid"><label class="field">Submissions close (UTC)<input type="datetime-local" name="close" value="${inputDate(s.submissions_close_at)}" required></label><label class="field">Voting closes (UTC)<input type="datetime-local" name="voteClose" value="${inputDate(s.voting_close_at)}" required></label><label class="field full">Winner announcement (UTC)<input type="datetime-local" name="announce" value="${inputDate(s.announce_at)}" required></label><div class="field full"><button class="button primary" type="submit">Save settings ${icon('check')}</button><p role="status" class="form-message"></p></div></div></form>`:'<p class="empty">Competition not configured.</p>'}</section><section class="panel" style="align-self:start"><div class="panel-head"><h2>Admin account</h2></div><div class="settings-body"><h3>${escape(user.display_name)}</h3><p style="margin:15px 0">${escape(user.email)}</p><p class="tiny">Role: Administrator</p><a class="button ghost" style="margin-top:20px" href="${storefront}/account" target="_blank" rel="noopener">Manage account ${icon('external')}</a></div></section></div>`;}
+function settingsPage(){const s=data.settings;return heading('Manage / Controls','Settings')+`<div class="columns"><section class="panel"><div class="panel-head"><h2>NYE 2026 competition</h2></div>${s?`<form id="settings-form"><div class="settings-body"><div class="switch-row"><h3>Accept submissions</h3><input type="checkbox" class="switch" name="submissions" aria-label="Accept submissions" ${s.submissions_open?'checked':''}></div><div class="switch-row"><h3>Open voting</h3><input type="checkbox" class="switch" name="voting" aria-label="Open voting" ${s.voting_open?'checked':''}></div></div><div class="form-grid"><label class="field">Submissions close (UTC)<input type="datetime-local" name="close" value="${inputDate(s.submissions_close_at)}" required></label><label class="field">Voting closes (UTC)<input type="datetime-local" name="voteClose" value="${inputDate(s.voting_close_at)}" required></label><label class="field full">Winner announcement (UTC)<input type="datetime-local" name="announce" value="${inputDate(s.announce_at)}" required></label><div class="field full"><button class="button primary" type="submit">Save settings ${icon('check')}</button><p role="status" class="form-message"></p></div></div></form>`:'<p class="empty">Competition not configured.</p>'}</section><section class="panel" style="align-self:start"><div class="panel-head"><h2>Admin account</h2></div><div class="settings-body"><h3>${escape(user.display_name)}</h3><p style="margin:15px 0">${escape(user.email)}</p><a class="button ghost" style="margin-top:20px" href="${storefront}/account" target="_blank" rel="noopener">Manage account ${icon('external')}</a></div></section></div>`;}
 function bind(){
  bindReports();
  const campaign=document.querySelector('#meta-campaign');if(campaign)campaign.onchange=()=>{campaignId=campaign.value;if(campaignId&&!['spend','impressions','clicks'].includes(analyticsKpi))analyticsKpi='spend';meta=null;compare='';charts.analytics.request++;charts.analytics.result=null;render();};
