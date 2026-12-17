@@ -146,6 +146,7 @@ button.metric:hover{border-color:var(--yellow)}
 .report-tabs button{border-radius:7px;border:1px solid var(--line);padding:11px 14px;background:#222;color:#eee;font-size:14px}
 .report-tabs button[aria-pressed=true]{color:#141414;background:var(--yellow)}
 #meta-campaign{max-width:min(330px,100%)}
+.order-views{margin-bottom:12px}.order-views button{min-height:44px}
 #order-filters{margin-bottom:18px}#order-filters input{flex:1 1 240px}
 #goal input{width:50%;margin-right:8px}
 .plot-head{margin-bottom:14px}.plot-head #Metric{color:var(--yellow)}.plot-head #Compare{color:#80ceff}

@@ -17,6 +17,9 @@ export async function orders(db,p,download=false,recent=false){
  const scope=p.get('scope')||'customer',status=p.get('status')||'';
  const where=['($1::uuid IS NULL OR o.event_id=$1)',"($2='' OR concat_ws(' ',o.order_number,o.id,COALESCE(o.guest_email,u.email),COALESCE(o.guest_name,u.display_name),o.source_attribution->>'campaign') ILIKE '%'||$2||'%')",
  "($3='' OR COALESCE(o.source_attribution->>'source','Unrecorded')=$3)"];
+ const view=p.get('view');
+ if(view==='sales')where.push("o.status IN ('paid','refunded','refund_review')");
+ if(view==='attempts')where.push("o.paid_at IS NULL AND o.status IN ('pending','expired','failed')");
  if(recent)where.push('o.total_minor>0');
  if(scope!=='all')where.push(scope==='test'?'NOT '+customer:customer);
  if(status==='attention')where.push(attention);

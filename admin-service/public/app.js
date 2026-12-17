@@ -46,9 +46,11 @@ function render(){route=location.hash.slice(1)||'overview';if(!user){login();ret
  if(sections.includes(route)&&section!==route)loadSection();
  const target={signups:'subscribers',competition:'entries',activity:'activity',settings:'settings'}[route];
  const content=target&&!Object.hasOwn(data,target)?(loadError?note(escape(loadError))+button('Retry','refresh'):'<div class="waiting">Loading…</div>'):({overview,activity,accounts,signups,campaigns,competition,bucket,tickets,analytics,settings:settingsPage,more:mobileMore,notifications}[route])();
+ const focusedOrderView=route==='tickets'?document.activeElement?.dataset.orderView:null;
  const oldScroll=mobile?app.querySelector('.mobile-scroll'):null;
  const scrollTop=oldScroll?.querySelector('main')?.dataset.mobileRoute===route?oldScroll.scrollTop:0;
  app.innerHTML=mobile?mobileShell(content):`<aside class="sidebar"><a class="brand" href="#overview"><img class="logo" src="/assets/logo.png" alt="UPFORIT"></a><nav class="nav" aria-label="Admin navigation">${navigation()}</nav><div class="sidebar-foot"><div class="profile"><span class="avatar">${escape(user.display_name.slice(0,2).toUpperCase())}</span><strong title="${escape(user.email)}">${escape(user.display_name)}</strong><button class="icon-button" data-action="logout" aria-label="Sign out">${icon('logout')}</button></div></div></aside><div class="workspace"><button class="icon-button mobile-menu floating-menu" data-action="menu" aria-label="Toggle navigation">${icon('menu')}</button><main id="main">${content}</main></div>`;if(scrollTop)app.querySelector('.mobile-scroll').scrollTop=scrollTop;bind();bindKpiCharts();
+ if(focusedOrderView)app.querySelector(`[data-order-view="${focusedOrderView}"]`)?.focus({preventScroll:true});
  if(route==='tickets'&&!orderList)loadOrders();
  if(charts[route]&&!charts[route].result)loadChartData(route);
 }
@@ -192,25 +194,29 @@ function activity(){
 }
 async function loadOrders(){
  const seq=++orderSeq;orderList={loading:true};
- try{const value=await api('/api/orders?'+new URLSearchParams({...orderFilter,event}));if(seq===orderSeq&&user)orderList=value;}
+ try{const value=await api('/api/orders?'+new URLSearchParams({view:'sales',...orderFilter,event}));if(seq===orderSeq&&user)orderList=value;}
  catch(e){if(seq===orderSeq)orderList={error:e.message};}
  if(seq===orderSeq&&user&&route==='tickets')render();
 }
 function tickets(){
- const m=data.metrics,f=orderFilter,list=orderList;
+ const m=data.metrics,f=orderFilter,list=orderList,view=f.view||'sales';
+ const attempts=view==='attempts',attentionView=view==='attention';
+ const orderViews=[['sales','Ticket orders'],['attempts','Checkout attempts'],...(attentionView?[['attention','Needs attention']]:[])];
+ const viewPicker=`<div class="report-tabs order-views" role="group" aria-label="Order views">${orderViews.map(([id,label])=>`<button type="button" data-order-view="${id}" aria-pressed="${view===id}">${label}</button>`).join('')}</div>`;
+ const statuses=attempts?['pending','expired','failed']:['paid','refunded','refund_review'];
  const select=(name,label,items)=>`<select aria-label="${label}" name="${name}">${options(items,f[name])}</select>`;
  const filters=`<form id="order-filters"><input type="search" name="q" aria-label="Search orders" placeholder="Order, name, email or campaign" value="${escape(f.q||'')}">
- ${select('status','Status',[['','All statuses'],['attention','Needs attention'],...['paid','pending','expired','failed','refunded','refund_review'].map(s=>[s,s.replace('_',' ')])])}
+ ${attentionView?'<input type="hidden" name="status" value="attention">':select('status','Status',[['','All statuses'],...statuses.map(s=>[s,s.replace('_',' ')])])}
  ${select('source','Source',[['','All sources'],...(m.sources||[]).map(s=>[s,s])])}
  ${select('scope','Order type',[['customer','Customers'],['test','Tests only'],['all','Include tests']])}
- ${select('sort','Sort orders',[['','Newest first'],['paid','Latest payment'],['oldest','Oldest first'],['amount','Highest total']])}
- <button class="button primary">Apply</button><a class="button" href="/api/orders?${escape(new URLSearchParams({...f,event,export:'csv'}))}">Export results</a></form>`;
- const table=list?.rows?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Tickets</th><th>Net paid</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${list.rows.map(o=>`<tr><td>${escape(o.order_number||o.id.slice(0,8))}${o.simulated||o.live_test?'<small>Test</small>':''}<small>${time(o.created_at)}</small></td><td>${escape(o.display_name||'Guest')}<small>${escape(o.email||'')}</small></td><td>${o.ticket_count}</td><td>${o.paid_at?money((o.total_minor-o.refunded_minor)/100,o.currency):'—'}</td><td>${escape(orderSource(o))}<small>${escape(o.source_attribution?.campaign||'')}</small></td><td>${badge(o.status.replace('_',' '))}${o.admissions_hold?'<small>Admissions hold</small>':''}<small>${escape(o.email_status||'')}</small></td><td><button class="row-button" data-action="order" data-id="${o.id}">View order</button></td></tr>`).join('')||empty('No matching orders.',7)}</tbody></table></div>
+ ${select('sort','Sort orders',[['','Newest first'],...(attempts?[]:[['paid','Latest payment']]),['oldest','Oldest first'],['amount','Highest total']])}
+ <button class="button primary">Apply</button><a class="button" href="/api/orders?${escape(new URLSearchParams({view,...f,event,export:'csv'}))}">Export results</a></form>`;
+ const table=list?.rows?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Tickets</th><th>Net paid</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${list.rows.map(o=>`<tr><td>${escape(o.order_number||o.id.slice(0,8))}${o.simulated||o.live_test?'<small>Test</small>':''}<small>${time(o.created_at)}</small></td><td>${escape(o.display_name||'Guest')}<small>${escape(o.email||'')}</small></td><td>${o.ticket_count}</td><td>${o.paid_at?money((o.total_minor-o.refunded_minor)/100,o.currency):'—'}</td><td>${escape(orderSource(o))}<small>${escape(o.source_attribution?.campaign||'')}</small></td><td>${badge(o.status.replace('_',' '))}${o.admissions_hold?'<small>Admissions hold</small>':''}<small>${escape(o.email_status||'')}</small></td><td><button class="row-button" data-action="order" data-id="${o.id}">View order</button></td></tr>`).join('')||empty(attempts?'No matching checkout attempts.':'No matching orders.',7)}</tbody></table></div>
  <div class="table-footer"><button class="button" data-page="${list.page-1}" ${list.page?'':'disabled'}>Previous</button><span>${list.total} results · Page ${list.page+1}</span><button class="button" data-page="${list.page+1}" ${(list.page+1)*25>=list.total?'disabled':''}>Next</button></div>`:note(escape(list?.error||'Loading orders…'));
  const doorExport=!mobile && data.event?.slug==='nye-2026' ? '<a class="button" href="/api/door-report.csv">End-of-night CSV</a>' : '';
  return heading('','Tickets & orders',eventPicker()+'<a class="button" href="/scan">Check-in</a>'+doorExport)+alerts()+
  `<section class="stats">${stat('Paid orders',fmt(m.paid_orders),'ticket')}${stat('Issued',fmt(m.issued_tickets),'ticket')}${stat('Net revenue',money(m.revenue_minor/100),'pound')}${stat('Checked in',fmt(m.checked_in),'check')}</section>`+
- panel('Orders',filters+table)+cols(panel('Inventory',data.tiers.map(t=>pair(escape(t.name)+' · '+money(t.price_minor/100)+(t.is_active?'':' · inactive'),t.sold+' issued'+(t.capacity==null?' · uncapped':' · '+Math.max(0,t.capacity-t.allocated)+' available'))).join('')),panel('Reconciliation',pair('Paid tests',m.tests)+pair('Tests after refunds',money(m.test_minor/100))+pair('Including tests',money((Number(m.revenue_minor)+Number(m.test_minor))/100))+'<a class="text-link" href="/ticket-test">Live paid test →</a>'));
+ panel(attempts?'Checkout attempts':attentionView?'Needs attention':'Ticket orders',viewPicker+(attempts?note('Pending, expired and failed checkouts. These are not completed ticket sales.'):'')+filters+table)+cols(panel('Inventory',data.tiers.map(t=>pair(escape(t.name)+' · '+money(t.price_minor/100)+(t.is_active?'':' · inactive'),t.sold+' issued'+(t.capacity==null?' · uncapped':' · '+Math.max(0,t.capacity-t.allocated)+' available'))).join('')),panel('Reconciliation',pair('Paid tests',m.tests)+pair('Tests after refunds',money(m.test_minor/100))+pair('Including tests',money((Number(m.revenue_minor)+Number(m.test_minor))/100))+'<a class="text-link" href="/ticket-test">Live paid test →</a>'));
 }
 function adTownPanel(report){
  const title='Estimated ad visits by town · Bletchley +40 km';
@@ -247,7 +253,7 @@ function bindReports(){
   e.preventDefault();
   try{await api('/api/target',{event,target:Number(e.target.querySelector('input').value)});await reloadData();render();toast('Sales target saved.');}catch(error){toast(error.message);}
  });
- on('order-filters','submit',e=>{e.preventDefault();orderFilter=Object.fromEntries(new FormData(e.target));orderList=null;render();});
+ on('order-filters','submit',e=>{e.preventDefault();orderFilter={view:orderFilter.view||'sales',...Object.fromEntries(new FormData(e.target))};orderList=null;render();});
  on('Metric','change',e=>{if(route==='overview')kpi=e.target.value;else analyticsKpi=e.target.value;if(compare===e.target.value)compare='';render();});
  on('Compare','change',e=>{compare=e.target.value;render();});
  for(const el of app.querySelectorAll('[data-tab]'))el.onclick=()=>{
@@ -258,8 +264,15 @@ function bindReports(){
  };
  for(const el of app.querySelectorAll('[data-sort]'))el.onclick=()=>{descending=sortMetric!==el.dataset.sort||!descending;sortMetric=el.dataset.sort;render();};
  for(const el of app.querySelectorAll('[data-page]'))el.onclick=()=>{orderFilter.page=el.dataset.page;orderList=null;render();};
+ for(const el of app.querySelectorAll('[data-order-view]'))el.onclick=()=>{
+  const view=el.dataset.orderView;
+  if(view===(orderFilter.view||'sales'))return;
+  const {status,page,sort,...filters}=orderFilter;
+  orderFilter={...filters,view};orderList=null;render();
+  app.querySelector(`[data-order-view="${view}"]`)?.focus({preventScroll:true});
+ };
  for(const el of app.querySelectorAll('[data-all-orders]'))el.onclick=()=>{orderFilter={};orderList=null;};
- for(const el of app.querySelectorAll('[data-attention]'))el.onclick=()=>{orderFilter={status:'attention'};orderList=null;if(route==='tickets')render();};
+ for(const el of app.querySelectorAll('[data-attention]'))el.onclick=()=>{orderFilter={view:'attention',status:'attention'};orderList=null;if(route==='tickets')render();};
 }
 
 function entryRows(list){return list.map(e=>`<tr><td><div class="person"><span class="avatar">${escape(e.artist.slice(0,2))}</span><div><strong>${escape(e.artist)}</strong><small>${escape(e.title)}</small></div></div></td><td>${escape(e.genre)}</td><td>${badge(e.status==='published'?'Published':'Hidden')}</td><td>${fmt(e.votes)}</td><td><button class="row-button" data-action="entry" data-id="${e.id}">Review ${icon('chevron')}</button></td></tr>`).join('')||empty('No entries to show.');}
