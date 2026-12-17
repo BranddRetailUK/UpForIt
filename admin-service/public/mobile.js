@@ -22,6 +22,11 @@ function cardFor(row,headers){
     if(statusIndex>=0){const status=move(cells[statusIndex],make('span','mobile-status'));end.append(status);}
     const amount=find(headers[0]==='Order'?'Net paid':'Net spend');
     if(amount>=0)end.append(move(cells[amount],make('b')));
+    const quantity=row.querySelector('[data-purchased]');
+    if(quantity){
+      const paid=Number(quantity.dataset.purchased),free=Number(quantity.dataset.free);
+      end.append(make('span','mobile-ticket-count',`${paid} ticket${paid===1?'':'s'}${free?' + '+free+' free':''}`));
+    }
     action.className='mobile-summary';action.type='button';action.replaceChildren(copy,end);
     return action;
   }

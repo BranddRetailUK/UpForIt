@@ -105,3 +105,4 @@
  .mobile-admin .stat,.mobile-admin .metric{padding:10px}
  .mobile-admin #order-filters .button{padding-inline:5px}
 }
+.mobile-summary-end .mobile-ticket-count{color:var(--yellow);font-size:12px;font-weight:700}

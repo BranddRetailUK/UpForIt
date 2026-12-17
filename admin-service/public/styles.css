@@ -206,3 +206,7 @@ button.metric:hover{border-color:var(--yellow)}
 .admin-login .form-message:empty{display:none}
 .scanner-link{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;margin-top:14px;color:var(--white);font-size:14px}
 .scanner-link svg{width:18px;color:var(--yellow)}
+
+#order-search{margin-bottom:14px;border-bottom:1px solid #393939}
+#order-search summary{cursor:pointer;color:var(--yellow);font-size:13px;font-weight:700;line-height:44px}
+#order-search[open] summary{margin-bottom:6px}

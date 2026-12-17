@@ -14,14 +14,14 @@ export function eventId(value){
 export async function orders(db,p,download=false,recent=false){
  const page=Math.max(0,Math.min(100000,parseInt(p.get('page'),10)||0));
  const values=[eventId(p.get('event')),(p.get('q')||'').trim().slice(0,200),p.get('source')||''];
- const scope=p.get('scope')||'customer',status=p.get('status')||'';
+ const status=p.get('status')||'';
  const where=['($1::uuid IS NULL OR o.event_id=$1)',"($2='' OR concat_ws(' ',o.order_number,o.id,COALESCE(o.guest_email,u.email),COALESCE(o.guest_name,u.display_name),o.source_attribution->>'campaign') ILIKE '%'||$2||'%')",
  "($3='' OR COALESCE(o.source_attribution->>'source','Unrecorded')=$3)"];
  const view=p.get('view');
  if(view==='sales')where.push("o.status IN ('paid','refunded','refund_review')");
- if(view==='attempts')where.push("o.paid_at IS NULL AND o.status IN ('pending','expired','failed')");
+ if(view==='attempts')where.push("o.paid_at IS NULL AND o.status IN ('pending','expired','failed') AND o.created_at >= TIMESTAMPTZ '2026-12-03 00:00:00+00'");
  if(recent)where.push('o.total_minor>0');
- if(scope!=='all')where.push(scope==='test'?'NOT '+customer:customer);
+ where.push(customer);
  if(status==='attention')where.push(attention);
  else if(status){values.push(status);where.push('o.status=$4');}
  const from=`FROM ticket_orders o LEFT JOIN users u ON u.id=o.user_id JOIN events e ON e.id=o.event_id WHERE ${where.join(' AND ')}`;
@@ -33,11 +33,19 @@ export async function orders(db,p,download=false,recent=false){
  COALESCE(o.guest_name,u.display_name) display_name,COALESCE(o.guest_email,u.email) email,e.title event_title,
  (SELECT count(*)::int FROM tickets t WHERE t.order_id=o.id AND t.status<>'void') ticket_count,
  (SELECT count(*)::int FROM tickets t WHERE t.order_id=o.id AND t.status='checked_in') checked_in,
+ (SELECT COALESCE(sum(quantity),0)::int FROM ticket_order_items WHERE order_id=o.id AND unit_price_minor>0) purchased_count,
  (SELECT COALESCE(sum(quantity),0)::int FROM ticket_order_items WHERE order_id=o.id AND unit_price_minor=0) free_count,
  ${download?'':`(SELECT json_agg(json_build_object('number',t.ticket_number,'type',t.ticket_type_name,'status',t.status,'checked',t.checked_in_at) ORDER BY t.ticket_number) FROM tickets t WHERE t.order_id=o.id) admissions,`}
  ${emailStatus} email_status,${simulation} simulated,${liveTest} live_test
  ${from} ORDER BY ${order} DESC NULLS LAST,o.id DESC LIMIT ${download?50000:recent?5:25} OFFSET ${download?0:page*25}`,values)).rows;
  return {rows,total,page};
+}
+
+export async function workerHealth(db){
+ const [workers,queue]=await Promise.all([
+ db.query("SELECT worker,heartbeat_at,heartbeat_at < now() - interval '2 minutes' AS stale,last_error IS NOT NULL AS last_error FROM ticket_worker_health"),
+ db.query("SELECT count(*)::int overdue FROM email_jobs WHERE status IN ('pending','failed') AND attempts<5 AND available_at<now()-interval '5 minutes'")]);
+ return {workers:workers.rows,emailQueue:queue.rows[0]};
 }
 
 export async function briefing(db,event){
@@ -48,14 +56,14 @@ export async function briefing(db,event){
  const selected=events.find(e=>e.id===eventId(event))||events[0];
  const id=selected?.id||null;
  const query=async sql=>(await db.query(sql,[id])).rows;
- const [summary,tiers,recent,workers,queue]=await Promise.all([
+ const [summary,tiers,recent,health]=await Promise.all([
  query(`WITH sales AS (SELECT o.*,${customer} normal,${attention} attention FROM ticket_orders o WHERE o.event_id=$1)
  SELECT count(*) FILTER(WHERE normal AND status='paid' AND total_minor>0)::int paid_orders,
  COALESCE(sum(total_minor-refunded_minor) FILTER(WHERE normal AND paid_at IS NOT NULL),0) revenue_minor,
  count(*) FILTER(WHERE NOT normal AND status='paid')::int tests,
  COALESCE(sum(total_minor-refunded_minor) FILTER(WHERE NOT normal AND paid_at IS NOT NULL),0) test_minor,
  count(*) FILTER(WHERE normal AND attention)::int attention,
- array_agg(DISTINCT COALESCE(source_attribution->>'source','Unrecorded')) sources,
+ array_agg(DISTINCT COALESCE(source_attribution->>'source','Unrecorded')) FILTER(WHERE normal) sources,
  (SELECT count(*) FROM users WHERE role='customer' AND created_at>=now()-interval '7 days') accounts,
  (SELECT count(*) FROM tickets t JOIN sales s ON s.id=t.order_id WHERE s.normal AND t.status<>'void')::int issued_tickets,
  (SELECT count(*) FROM tickets t JOIN sales s ON s.id=t.order_id WHERE s.normal AND t.status='checked_in')::int checked_in,
@@ -67,9 +75,8 @@ export async function briefing(db,event){
  FROM ticket_types tt LEFT JOIN ticket_order_items i ON i.ticket_type_id=tt.id LEFT JOIN ticket_orders o ON o.id=i.order_id
  WHERE tt.event_id=$1 AND tt.archived_at IS NULL GROUP BY tt.id ORDER BY tt.sort_order`),
  orders(db,new URLSearchParams({event:id||'',status:'paid',sort:'paid'}),false,true),
- db.query('SELECT worker,heartbeat_at,last_error IS NOT NULL AS last_error FROM ticket_worker_health'),
- db.query("SELECT count(*)::int overdue FROM email_jobs WHERE status IN ('pending','failed') AND attempts<5 AND available_at<now()-interval '5 minutes'")]);
- return {events,event:selected,tiers,metrics:summary[0],orders:recent.rows.slice(0,5),workers:workers.rows,emailQueue:queue.rows[0],updatedAt:new Date()};
+ workerHealth(db)]);
+ return {events,event:selected,tiers,metrics:summary[0],orders:recent.rows.slice(0,5),...health,updatedAt:new Date()};
 }
 
 export async function salesReport(db,range,id){

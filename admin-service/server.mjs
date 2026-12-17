@@ -4,7 +4,7 @@ import {scannerStats,doorReportCsv} from './scanner-stats.mjs';
 import {doorEnabled,verifyDoor} from './door-payments.mjs';
 import {adTowns} from './ad-towns.mjs';
 import {businessRange,preceding} from './reporting-range.mjs';
-import {eventId,briefing,orders,salesReport} from './reporting.mjs';
+import {eventId,briefing,workerHealth,orders,salesReport} from './reporting.mjs';
 import {sendStatic} from './static-response.mjs';
 import {pushConfiguration,savePushSubscription,pushDeviceStatus,removePushSubscription,logoutWithPush,testPush,startPushWorker} from './notifications.mjs';
 import {accountList,accountDetail} from './accounts.mjs';
@@ -171,6 +171,7 @@ const server=createServer(async(req,res)=>{
   }
   if(p==='/api/checkout/reconcile'&&req.method==='POST'){if(!await rate('checkout-reconcile:'+user.id,20))throw httpError(429,'Too many reconciliation requests.');const b=await body(req);return json(res,200,await reconcileCheckout(db,user,b.id));}
   const params=url.searchParams;
+  if(p==='/api/worker-health'&&req.method==='GET')return json(res,200,await workerHealth(db));
   if(p==='/api/briefing'&&req.method==='GET')return json(res,200,await briefing(db,params.get('event')));
   if(p==='/api/target'&&req.method==='POST'){
    if(!await rate('target:'+user.id,60))throw httpError(429,'Too many updates.');

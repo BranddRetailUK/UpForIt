@@ -29,7 +29,7 @@ let briefingRequest=0;
 async function reloadData(id=event){
  const seq=++briefingRequest,result=await api('/api/briefing?event='+encodeURIComponent(id));
  if(!user||seq!==briefingRequest)return;
- data=result;event=data.event?.id||'';section=null;sectionSeq++;orderList=null;orderSeq++;
+ data=result;ticketData=data.event?.slug==='nye-2026'?data:null;event=data.event?.id||'';section=null;sectionSeq++;orderList=null;orderSeq++;
 }
 async function save(form,path,payload){const submit=form.querySelector('[type="submit"]');submit.disabled=true;const msg=form.querySelector('[role="status"]');msg.textContent='Saving…';try{await api(path,payload);if(dialog.open)dialog.close();try{await reloadData();render();toast('Changes saved.');}catch(e){toast('Saved. Refresh to load the latest data.');}}catch(e){msg.textContent=e.message;}finally{submit.disabled=false;}}
 function login(){app.innerHTML=`<main id="main" class="admin-login">
@@ -65,7 +65,7 @@ function mobileMore(){
  return '<h1 class="sr-only">More</h1><div class="mobile-more">'+links.map(([id,ic,title])=>`<a href="#${id}">${icon(ic)}<span>${title}</span></a>`).join('')+`<a href="/scan" target="_blank" rel="noopener">${icon('ticket')}<span>UpForIt SCANNER</span></a><a href="/ticket-test" target="_blank" rel="noopener">${icon('check')}<span>Live paid ticket test</span></a><button data-action="install-info">${icon('download')}<span>Add to Home Screen</span></button><button data-action="refresh">${icon('chart')}<span>Refresh live data</span></button><button data-action="logout">${icon('logout')}<span>Sign out</span></button></div><p class="mobile-user">${escape(user.display_name)}</p>`;
 }
 let tab='Performance',compare='',sortMetric='spend',descending=true,event='',sectionSeq=0,orderSeq=0;
-let orderFilter={},orderList=null,section=null,loadError='';
+let ticketData=null,orderFilter={},orderList=null,section=null,loadError='';
 const sections=['competition','signups','settings','activity'];
 const panel=(title,html)=>`<section class="panel report-box"><h2>${title}</h2>${html}</section>`;
 const pair=(key,value)=>`<div class="pair"><span>${key}</span><strong>${value}</strong></div>`;
@@ -75,8 +75,8 @@ const options=(list,value)=>list.map(([id,name])=>`<option value="${escape(id)}"
 const eventPicker=()=>`<select id="report-event" aria-label="Event">${options(data.events.map(e=>[e.id,e.title]),event)}</select>`;
 const cols=(...content)=>'<div class="report-cols">'+content.join('')+'</div>';
 function navigation(){
- return [['',['overview']],['Events',['tickets','scan','bucket','competition']],['Marketing',['analytics','campaigns','signups']],['Customers',['accounts']],['System',['settings','notifications','activity']]].map(([label,links])=>
- (label?`<small>${label}</small>`:'')+links.map(id=>id==='scan'?`<a href="/scan" target="_blank" rel="noopener">${icon('check')}Check-in</a>`:`<a href="#${id}" class="${route===id?'active':''}" ${route===id?'aria-current="page"':''}>${icon(pages[id][0])}${pages[id][1]}</a>`).join('')).join('');
+ return [['',['overview']],['Events',['tickets','bucket','competition']],['Marketing',['analytics','campaigns','signups']],['Customers',['accounts']],['System',['settings','notifications','activity']]].map(([label,links])=>
+ (label?`<small>${label}</small>`:'')+links.map(id=>`<a href="#${id}" class="${route===id?'active':''}" ${route===id?'aria-current="page"':''}>${icon(pages[id][0])}${pages[id][1]}</a>`).join('')).join('');
 }
 async function loadSection(){
  const view=route,seq=++sectionSeq;section=view;loadError='';
@@ -162,8 +162,8 @@ function inventory(){
  (forecast!==null?pair('Projected tickets',forecast):pair('Checked in',m.checked_in))+
  `<details><summary>${e.target?'Edit target · '+fmt(e.target):'Set a sales target'}</summary><form id="goal">${note('Enter 0 to remove the target.')}<input aria-label="Ticket target" type="number" min="0" max="10000000" required value="${e.target||''}"><button class="button">Save</button></form></details>`);
 }
-function alerts(){
- return workerHealthNotice()+(data.metrics.attention?`<a class="notice" data-attention href="#tickets">${data.metrics.attention} customer orders need attention →</a>`:'');
+function alerts(metrics=data.metrics){
+ return '<div id="worker-health">'+workerHealthNotice()+'</div>'+(metrics.attention?`<a class="notice" data-attention href="#tickets">${metrics.attention} customer orders need attention →</a>`:'');
 }
 const spendPair=a=>pair('Meta spend',`<span data-spend>${a?.state==='ready'?money(a.all.spend):a?'Unavailable':'Loading…'}</span>`);
 function overview(){
@@ -194,29 +194,39 @@ function activity(){
 }
 async function loadOrders(){
  const seq=++orderSeq;orderList={loading:true};
- try{const value=await api('/api/orders?'+new URLSearchParams({view:'sales',...orderFilter,event}));if(seq===orderSeq&&user)orderList=value;}
+ try{
+  const nye=data.events.find(e=>e.slug==='nye-2026');
+  if(!nye)throw Error('NYE 2026 is unavailable.');
+  const [summary,value]=await Promise.all([
+   ticketData||api('/api/briefing?event='+nye.id),
+   api('/api/orders?'+new URLSearchParams({view:'sales',...orderFilter,event:nye.id}))
+  ]);
+  if(seq===orderSeq&&user){ticketData=summary;orderList=value;}
+ }
  catch(e){if(seq===orderSeq)orderList={error:e.message};}
  if(seq===orderSeq&&user&&route==='tickets')render();
 }
 function tickets(){
- const m=data.metrics,f=orderFilter,list=orderList,view=f.view||'sales';
+ if(!ticketData)return heading('','Tickets & orders')+note(escape(orderList?.error||'Loading NYE 2026…'));
+ const event=ticketData.event.id;
+ const m=ticketData.metrics,f=orderFilter,list=orderList,view=f.view||'sales';
  const attempts=view==='attempts',attentionView=view==='attention';
  const orderViews=[['sales','Ticket orders'],['attempts','Checkout attempts'],...(attentionView?[['attention','Needs attention']]:[])];
  const viewPicker=`<div class="report-tabs order-views" role="group" aria-label="Order views">${orderViews.map(([id,label])=>`<button type="button" data-order-view="${id}" aria-pressed="${view===id}">${label}</button>`).join('')}</div>`;
- const statuses=attempts?['pending','expired','failed']:['paid','refunded','refund_review'];
  const select=(name,label,items)=>`<select aria-label="${label}" name="${name}">${options(items,f[name])}</select>`;
- const filters=`<form id="order-filters"><input type="search" name="q" aria-label="Search orders" placeholder="Order, name, email or campaign" value="${escape(f.q||'')}">
- ${attentionView?'<input type="hidden" name="status" value="attention">':select('status','Status',[['','All statuses'],...statuses.map(s=>[s,s.replace('_',' ')])])}
+ const expanded=app.querySelector('#order-search')?.open;
+ const filters=`<details id="order-search" ${expanded?'open':''}><summary>Search &amp; filters${f.q||f.source||f.sort?' · Active':''}</summary>
+ <form id="order-filters"><input type="search" name="q" aria-label="Search orders" placeholder="Order, name, email or campaign" value="${escape(f.q||'')}">
+ ${attentionView?'<input type="hidden" name="status" value="attention">':''}
  ${select('source','Source',[['','All sources'],...(m.sources||[]).map(s=>[s,s])])}
- ${select('scope','Order type',[['customer','Customers'],['test','Tests only'],['all','Include tests']])}
  ${select('sort','Sort orders',[['','Newest first'],...(attempts?[]:[['paid','Latest payment']]),['oldest','Oldest first'],['amount','Highest total']])}
- <button class="button primary">Apply</button><a class="button" href="/api/orders?${escape(new URLSearchParams({view,...f,event,export:'csv'}))}">Export results</a></form>`;
- const table=list?.rows?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Tickets</th><th>Net paid</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${list.rows.map(o=>`<tr><td>${escape(o.order_number||o.id.slice(0,8))}${o.simulated||o.live_test?'<small>Test</small>':''}<small>${time(o.created_at)}</small></td><td>${escape(o.display_name||'Guest')}<small>${escape(o.email||'')}</small></td><td>${o.ticket_count}</td><td>${o.paid_at?money((o.total_minor-o.refunded_minor)/100,o.currency):'—'}</td><td>${escape(orderSource(o))}<small>${escape(o.source_attribution?.campaign||'')}</small></td><td>${badge(o.status.replace('_',' '))}${o.admissions_hold?'<small>Admissions hold</small>':''}<small>${escape(o.email_status||'')}</small></td><td><button class="row-button" data-action="order" data-id="${o.id}">View order</button></td></tr>`).join('')||empty(attempts?'No matching checkout attempts.':'No matching orders.',7)}</tbody></table></div>
+ <button class="button primary">Apply</button><a class="button" href="/api/orders?${escape(new URLSearchParams({view,...f,event,export:'csv'}))}">Export results</a></form></details>`;
+ const table=list?.rows?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Tickets</th><th>Net paid</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${list.rows.map(o=>`<tr><td>${escape(o.order_number||o.id.slice(0,8))}${o.simulated||o.live_test?'<small>Test</small>':''}<small>${time(o.created_at)}</small></td><td>${escape(o.display_name||'Guest')}<small>${escape(o.email||'')}</small></td><td ${o.paid_at?`data-purchased="${Number(o.purchased_count)}" data-free="${Number(o.free_count)}"`:''}>${o.ticket_count}</td><td>${o.paid_at?money((o.total_minor-o.refunded_minor)/100,o.currency):'—'}</td><td>${escape(orderSource(o))}<small>${escape(o.source_attribution?.campaign||'')}</small></td><td>${badge(o.status.replace('_',' '))}${o.admissions_hold?'<small>Admissions hold</small>':''}<small>${escape(o.email_status||'')}</small></td><td><button class="row-button" data-action="order" data-id="${o.id}">View order</button></td></tr>`).join('')||empty(attempts?'No matching checkout attempts.':'No matching orders.',7)}</tbody></table></div>
  <div class="table-footer"><button class="button" data-page="${list.page-1}" ${list.page?'':'disabled'}>Previous</button><span>${list.total} results · Page ${list.page+1}</span><button class="button" data-page="${list.page+1}" ${(list.page+1)*25>=list.total?'disabled':''}>Next</button></div>`:note(escape(list?.error||'Loading orders…'));
- const doorExport=!mobile && data.event?.slug==='nye-2026' ? '<a class="button" href="/api/door-report.csv">End-of-night CSV</a>' : '';
- return heading('','Tickets & orders',eventPicker()+'<a class="button" href="/scan">Check-in</a>'+doorExport)+alerts()+
+ const doorExport=!mobile ? '<a class="button" href="/api/door-report.csv">End-of-night CSV</a>' : '';
+ return heading('','Tickets & orders',doorExport)+alerts(m)+
  `<section class="stats">${stat('Paid orders',fmt(m.paid_orders),'ticket')}${stat('Issued',fmt(m.issued_tickets),'ticket')}${stat('Net revenue',money(m.revenue_minor/100),'pound')}${stat('Checked in',fmt(m.checked_in),'check')}</section>`+
- panel(attempts?'Checkout attempts':attentionView?'Needs attention':'Ticket orders',viewPicker+(attempts?note('Pending, expired and failed checkouts. These are not completed ticket sales.'):'')+filters+table)+cols(panel('Inventory',data.tiers.map(t=>pair(escape(t.name)+' · '+money(t.price_minor/100)+(t.is_active?'':' · inactive'),t.sold+' issued'+(t.capacity==null?' · uncapped':' · '+Math.max(0,t.capacity-t.allocated)+' available'))).join('')),panel('Reconciliation',pair('Paid tests',m.tests)+pair('Tests after refunds',money(m.test_minor/100))+pair('Including tests',money((Number(m.revenue_minor)+Number(m.test_minor))/100))+'<a class="text-link" href="/ticket-test">Live paid test →</a>'));
+ panel(attempts?'Checkout attempts':attentionView?'Needs attention':'Ticket orders',viewPicker+filters+table)+panel('Inventory',ticketData.tiers.map(t=>pair(escape(t.name)+' · '+money(t.price_minor/100)+(t.is_active?'':' · inactive'),t.sold+' issued'+(t.capacity==null?' · uncapped':' · '+Math.max(0,t.capacity-t.allocated)+' available'))).join(''));
 }
 function adTownPanel(report){
  const title='Estimated ad visits by town · Bletchley +40 km';
@@ -283,9 +293,29 @@ function signups(){const subs=data.subscribers,month=new Date().toLocaleDateStri
 function mixList(){return data.entries.filter(e=>(filter==='All'||filter==='Needs review'&&!e.reviewed||e.status===filter.toLowerCase())&&(genre==='All genres'||genre===e.genre)&&`${e.artist} ${e.title} ${e.email}`.toLowerCase().includes(query.toLowerCase()));}
 function mixTable(){const list=mixList();return `<div class="table-wrap"><table><thead><tr><th>Artist / mix</th><th>Genre</th><th>Visibility</th><th>Votes</th><th></th></tr></thead><tbody>${entryRows(list)}</tbody></table></div><div class="table-footer"><span>${fmt(list.length)} of ${fmt(data.entries.length)} entries</span><span>Newest first</span></div>`;}
 function competition(){const s=data.settings;return heading('Music / NYE 2026','Mix competition',`<a class="button ghost" href="#settings">${icon('settings')}Settings</a>${button('Export CSV','export-mixes',false,'download')}`)+`<section class="stats">${stat('Total entries',fmt(data.entries.length),'music')}${stat('Needs review',pending(),'eye')}${stat('Published',fmt(data.entries.filter(e=>e.status==='published').length),'check')}${stat('Valid votes',fmt(data.entries.reduce((n,e)=>n+e.votes,0)),'chart')}</section><section class="panel">${toolbar('Search artist, mix or email…',['All','Needs review','Published','Hidden'],`<select id="genre" aria-label="Filter by genre">${['All genres','Dubstep','Grime','UKG','Garage','House','Multi-genre','Other'].map(g=>`<option ${genre===g?'selected':''}>${g}</option>`).join('')}</select>`)}<div id="table-content">${mixTable()}</div></section>`;}
+let checkingWorkers=false;
+async function refreshWorkers(){
+ const snapshot=data;
+ if(checkingWorkers||!user||!snapshot||document.hidden||!['overview','tickets'].includes(route))return;
+ checkingWorkers=true;
+ try{
+  const health=await api('/api/worker-health');
+  if(snapshot===data)Object.assign(data,health,{healthUnavailable:false});
+ }catch{
+  if(snapshot===data)data.healthUnavailable=true;
+ }finally{
+  checkingWorkers=false;
+  const slot=document.getElementById('worker-health');
+  if(slot&&snapshot===data)slot.innerHTML=workerHealthNotice();
+ }
+}
+setInterval(refreshWorkers,30000);
+document.addEventListener('visibilitychange',refreshWorkers);
+window.addEventListener('hashchange',refreshWorkers);
 function workerHealthNotice(){
- const workers=data.workers||[],stale=['email','maintenance'].filter(name=>{const row=workers.find(w=>w.worker===name);return !row||row.last_error||Date.now()-Date.parse(row.heartbeat_at)>120000;});
- const other=workers.filter(w=>!['email','maintenance'].includes(w.worker)&&(w.last_error||Date.now()-Date.parse(w.heartbeat_at)>120000)).map(w=>w.worker);
+ if(data.healthUnavailable)return '<div class="notice" role="status">Unable to check worker health. Retrying automatically.</div>';
+ const workers=data.workers||[],stale=['email','maintenance'].filter(name=>{const row=workers.find(w=>w.worker===name);return !row||row.last_error||row.stale;});
+ const other=workers.filter(w=>!['email','maintenance'].includes(w.worker)&&(w.last_error||w.stale)).map(w=>w.worker);
  const messages=[...stale,...other];
  return messages.length||data.emailQueue?.overdue?`<div class="notice" role="status">${messages.length?`Worker attention needed: ${escape(messages.join(', '))}. `:''}${data.emailQueue?.overdue?`${data.emailQueue.overdue} emails overdue by more than five minutes. `:''}Check worker logs before resending tickets.</div>`:'';
 }
