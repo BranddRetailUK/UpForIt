@@ -19,6 +19,7 @@ function cardFor(row,headers){
   if(action){
     const subtitle=headers[0]==='Order'?find('Customer'):find('Joined');
     if(subtitle>=0)copy.append(move(cells[subtitle],make('span')));
+    if(row.dataset.orderCardDate && row.dataset.orderCardDate!=='—')copy.append(make('span','order-card-date',row.dataset.orderCardDate));
     if(statusIndex>=0){const status=move(cells[statusIndex],make('span','mobile-status'));end.append(status);}
     const amount=find(headers[0]==='Order'?'Net paid':'Net spend');
     if(amount>=0)end.append(move(cells[amount],make('b')));
