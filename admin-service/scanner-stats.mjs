@@ -23,7 +23,7 @@ export function doorReportCsv(stats,sync) {
 // Attendance is cumulative, including guests admitted before a subsequent refund.
 export async function scannerStats(db, principal) {
   const row = (await db.query(`
-    WITH event AS (SELECT id,status='published' AND now()>=starts_at AND now()<ends_at AS cash_open FROM events WHERE slug='nye-2026'),
+    WITH event AS (SELECT id,status='published' AND now()>=starts_at-interval '2 hours' AND now()<ends_at AS cash_open FROM events WHERE slug='nye-2026'),
     advance AS (
       SELECT o.id, CASE WHEN o.paid_at IS NOT NULL THEN o.total_minor-o.refunded_minor ELSE 0 END AS amount
       FROM ticket_orders o JOIN event e ON e.id=o.event_id WHERE ${customer}
