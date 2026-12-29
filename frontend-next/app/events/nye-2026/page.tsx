@@ -68,7 +68,7 @@ export default async function NyeEventPage({ searchParams }: { searchParams: Pro
                 <p className={styles.headliner}>BLACKLEY <span>Midnight set</span></p>
                 <ArtistList names={["Garon T b2b Danny Darko", "Spektral", "Tommo", "Sinik", "Deechase", "Jake Hypastep"]} />
                 <h4>MCs</h4>
-                <ArtistList compact names={["Deeza", "Big G", "E Dappa", "Treble", "Ashman", "Danzee", "Razor"]} />
+                <ArtistList compact names={["Deeza", "E Dappa", "Treble", "Ashman", "Danzee", "Razor"]} />
               </div>
               <div>
                 <h3>Room 2 · The Balcony</h3>
