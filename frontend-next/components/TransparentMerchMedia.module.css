@@ -1,0 +1,22 @@
+.media{position:relative;width:100%;background:transparent;isolation:isolate;color:#fff}
+.card{position:absolute;inset:0}
+.detail{display:flex;flex-direction:column;gap:4px;min-height:440px}
+.viewport{position:relative;overflow:hidden;min-width:0;aspect-ratio:1/1}
+.card .viewport{position:absolute;inset:0;aspect-ratio:auto}
+.media .viewport .image{position:absolute;inset:auto;left:50%;top:0;height:160%;width:auto;max-width:none;object-fit:contain;transform:translateX(-50%);transition:height .3s ease,top .3s ease,transform .3s ease;pointer-events:none;border:0;background:transparent;box-shadow:none}
+.media[data-zoom='0'] .viewport .image{height:98%;top:1%}
+.media[data-zoom='2'] .viewport .image{height:380%;top:var(--close-top);transform:translateX(calc(-1 * var(--x)))}
+.card .viewport .image{height:165%;top:0}
+.media[data-kind='object'] .viewport .image{left:0;top:0;width:100%;height:100%;transform:scale(.9)}
+.card[data-kind='object'] .viewport .image{transform:scale(.82)}
+.detail[data-kind='object'][data-zoom='2'] .viewport .image{transform:scale(1.5)}
+.controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px;min-height:48px}
+.controls button{font:700 13px var(--font-body),Arial,sans-serif;text-transform:uppercase;color:#fff;background:transparent;border:0;padding:8px;min-width:44px;min-height:44px;cursor:pointer}
+.controls button[aria-pressed=true],.controls button:hover{color:var(--yellow)}
+.controls button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+@media(hover:hover) and (pointer:fine){:global(.merch-card):hover .card[data-kind='model'] .viewport .image,.card[data-kind='model']:hover .viewport .image{height:230%;top:var(--card-top)}:global(.merch-card):hover .card[data-kind='object'] .viewport .image,.card[data-kind='object']:hover .viewport .image{transform:scale(.98)}}
+@media(max-width:900px){.card[data-kind='model'] .viewport .image{height:145%}.detail{min-height:0}}
+@media(max-width:900px) and (prefers-reduced-motion:no-preference){.card[data-kind='model'] .viewport .image{transform-origin:var(--origin);transform:translateX(-50%) scale(calc(1 + var(--focus,0) * .5862));transition:transform .12s linear}.card[data-kind='object'] .viewport .image{transform:scale(calc(.82 + var(--focus,0) * .16));transition:transform .12s linear}}
+@media(prefers-reduced-motion:reduce){.media .viewport .image{transition:none}}
+@media(hover:hover) and (pointer:fine){:global(.merch-card):hover .card[data-kind='model'] .viewport .image{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.media .viewport .image{transition:none}}

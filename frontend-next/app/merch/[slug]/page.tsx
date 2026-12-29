@@ -28,7 +28,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="inner-page section-wrap product-page">
-      <ProductDisplay product={product} productTitle={productTitle} productSubtitle={productSubtitle} />
+      <ProductDisplay product={product} productTitle={productTitle} productSubtitle={productSubtitle}>
       {product.description && (
         <section className="product-description" aria-labelledby="product-description-title">
           <h2 id="product-description-title">Product details</h2>
@@ -38,6 +38,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           />
         </section>
       )}
+      </ProductDisplay>
     </div>
   );
 }

@@ -1,6 +1,9 @@
+import {preparedMerchWebp} from "../lib/transparent-merch";
+
 const RESPONSIVE_WIDTHS = [160, 240, 320, 480, 640, 768, 960];
 
 export function optimizedMerchImageUrl(src: string, width: number) {
+  if (preparedMerchWebp(src)) return src;
   const marker = "/image/upload/";
   try {
     const url = new URL(src);

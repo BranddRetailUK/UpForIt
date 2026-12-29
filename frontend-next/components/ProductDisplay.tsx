@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { MerchImage, MerchProduct, MerchVariant } from "../lib/merch";
-import ResponsiveMerchImage, { optimizedMerchImageUrl } from "./MerchImage";
+import ResponsiveMerchImage from "./MerchImage";
+import TransparentMerchMedia from "./TransparentMerchMedia";
+import {transparentMerchImage,transparentVariantViews} from "../lib/transparent-merch";
 import { useMetaTracking } from "./MetaTrackingProvider";
 import ProductPurchase from "./ProductPurchase";
 
@@ -42,11 +44,13 @@ function imageForVariant(product: MerchProduct, variant?: MerchVariant): MerchIm
 export default function ProductDisplay({
   product,
   productTitle,
-  productSubtitle
+  productSubtitle,
+  children
 }: {
   product: MerchProduct;
   productTitle: string;
   productSubtitle: string;
+  children?: ReactNode;
 }) {
   const { consent, merchTrackingEnabled, track } = useMetaTracking();
   const available = product.variants.filter((variant) => variant.available);
@@ -57,12 +61,9 @@ export default function ProductDisplay({
   const focusImage = product.images.find((image) => String(image.id) === String(activeImageId)) || variantImage;
   const additionalImages = product.images.filter((image) => String(image.id) !== String(focusImage?.id));
 
-  useEffect(() => {
-    product.images.forEach((image) => {
-      const preload = new Image();
-      preload.src = optimizedMerchImageUrl(image.src, 960);
-    });
-  }, [product.images]);
+  const transparentViews=transparentVariantViews(product,variant,variantImage);
+  const marked=transparentMerchImage(variantImage);
+  const auxiliaryImages=product.images.filter(image=>!transparentMerchImage(image)&&!transparentViews.some(view=>view.image.id===image.id)&&!image.alt?.match(/^(front|back|left_sleeve|right_sleeve|side|front-perspective)\s/i));
 
   useEffect(() => {
     if (!merchTrackingEnabled || consent !== "granted") return;
@@ -92,7 +93,8 @@ export default function ProductDisplay({
   return (
     <div className="product-layout">
       <section className="product-gallery" aria-label={`${product.title} images`}>
-        {focusImage && (
+        {marked && transparentViews.length ? <><TransparentMerchMedia key={`${product.id}-${variantImage?.id}`} views={transparentViews} initialView={marked.view} title={product.title} priority />
+        {auxiliaryImages.length>0 && <div className="product-gallery__thumbnails" aria-label={`More ${product.title} images`}>{auxiliaryImages.map(image=><ResponsiveMerchImage key={image.id} src={image.src} alt={image.alt||product.title} sizes="(max-width: 760px) 43vw, 180px"/>)}</div>}</> : <>{focusImage && (
           <div className="product-gallery__focus-frame">
             <ResponsiveMerchImage
               className="product-gallery__focus"
@@ -120,7 +122,7 @@ export default function ProductDisplay({
               />
             ))}
           </div>
-        )}
+        )}</>}
       </section>
       <section className="product-summary">
 
@@ -135,6 +137,7 @@ export default function ProductDisplay({
           onVariantChange={selectVariant}
         />
       </section>
+      {children}
     </div>
   );
 }

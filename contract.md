@@ -449,3 +449,9 @@ before_production_mutation=resolve exact Railway project/environment/service and
 after_code_change=run proportionate checks; for this repo minimum Next build; for cross-repo changes run focused Good Game tests/builds
 after_deploy=wait for terminal SUCCESS and smoke exact public/admin routes
 documentation_update=update this file whenever route/env/data ownership/order semantics/domain topology or Good Game boundary changes
+
+### Transparent Good Game merch imagery
+
+UPFORIT recognises the canonical Good Game `fb1` (model) and `tp1` (object) render filename markers. Cards use the saved primary view, transparent framing, desktop focus zoom and reduced-motion-aware mobile scroll zoom. Marked product detail imagery uses available views of the selected colour only, with full length/product crop/design close-up for models and product crop/design close-up for objects. Existing legacy images stay on the prior gallery; explicitly saved cap rear/side construction references and supplementary imagery are retained. Finished versioned prepared WebPs bypass redundant transforms. Other canonical marked Cloudinary media request bounded responsive WebP, with larger candidates only during close-up. No change to variants, pricing, cart, ticketing, or catalogue ordering; the latter remains the Good Game standalone collection ordering.
+
+Desktop product summary remains sticky through gallery and product details; mobile preserves natural reading order.

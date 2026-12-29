@@ -981,3 +981,14 @@ body :is(.cookie-banner, .signup-modal, .discover-card, .past-event, .account-pa
 }
 .nye-event__tickets .nye-entry-rules { font-size: 14px; color: #f3f2ec; margin: 14px 0 0; line-height: 1.4; font-weight: 700; text-align: center; text-wrap: balance; }
 .nye-event__tickets .nye-entry-rules + .ticket-selector__support { margin-top: 8px; }
+/* Canonical Good Game transparent images have their own framing; legacy imagery stays unchanged. */
+.merch-card__image--transparent {background:transparent;}
+
+/* Keep purchase details beside the entire gallery and description, not just the first row. */
+@media (min-width: 901px) {
+  .product-page .product-layout { grid-template-rows: auto 1fr; column-gap:40px; row-gap:32px; }
+  .product-page .product-gallery { grid-column:1; grid-row:1; }
+  .product-page .product-summary { grid-column:2; grid-row:1 / span 2; align-self:start; position:sticky; top:112px; max-height:calc(100dvh - 136px); overflow-y:auto; }
+  .product-page .product-description { grid-column:1; grid-row:2; margin-top:0; }
+}
+@media (max-width: 900px) { .product-page .product-description { margin-top:0; } }
