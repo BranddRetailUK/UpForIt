@@ -2,8 +2,8 @@ import {invoiceGroup,namedGroup,paidInvoices,linkedInvoice} from './door-catalog
 import {randomUUID} from 'node:crypto';
 import {capturedCard, chargePage, doorEnabled, paymentApp, prices} from './door-payments.mjs';
 
-// Fixed, agreed NYE window in London (GMT). Never expand it to match scanner session expiry.
-export const opens = Date.parse('2026-12-31T17:00:00Z') / 1000;
+// Fixed, agreed NYE door-sales window in London (GMT), including the two-hour pre-doors opening. Never expand it to match scanner session expiry.
+export const opens = Date.parse('2026-12-31T15:00:00Z') / 1000;
 export const closes = Date.parse('2027-01-01T02:00:00Z') / 1000;
 const tierByAmount = new Map([...prices].map(([tier, amount]) => [amount,tier]));
 
