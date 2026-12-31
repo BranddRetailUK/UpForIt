@@ -210,3 +210,7 @@ button.metric:hover{border-color:var(--yellow)}
 #order-search{margin-bottom:14px;border-bottom:1px solid #393939}
 #order-search summary{cursor:pointer;color:var(--yellow);font-size:13px;font-weight:700;line-height:44px}
 #order-search[open] summary{margin-bottom:6px}
+
+/* Ticket-order admission progress; other payment badges are unchanged. */
+.badge.order-status-badge.paid{background:var(--yellow);border-color:var(--yellow);color:#111}
+.badge.order-status-badge.scanned{background:#39ed82;border-color:#39ed82;color:#082413}

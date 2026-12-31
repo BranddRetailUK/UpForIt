@@ -1,3 +1,4 @@
+import {orderStatusBadge} from './order-status.js';
 import {notifications,configureNotifications,resetNotifications,notificationLogoutEndpoint,clearLocalNotifications} from './notifications.js';
 import {accounts,configureAccounts,resetAccounts} from './accounts.js';
 import {kpiChart,kpiPeriodControl,bindKpiCharts} from './kpi-chart.js';
@@ -18,6 +19,8 @@ const fmt=n=>Number(n||0).toLocaleString('en-GB'),money=(n,c='GBP')=>new Intl.Nu
 const date=(d,options={day:'2-digit',month:'short',year:'numeric'})=>d?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',...options}).format(new Date(d)):'—';
 const time=d=>date(d,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const badge=s=>`<span class="badge ${escape(s.toLowerCase().replaceAll(' ','-'))}">${escape(s)}</span>`;
+const orderBadge=o=>{const {label,className}=orderStatusBadge(o);return `<span class="badge order-status-badge ${escape(className)}" data-order-status-id="${escape(o.id)}">${escape(label)}</span>`;};
+
 const button=(label,action,primary=false,ic='arrow')=>`<button class="button ${primary?'primary':''}" data-action="${action}">${icon(ic)}${label}</button>`;
 const stat=(label,value,ic='chart')=>`<article class="stat"><div class="stat-top">${icon(ic)}<span>${label}</span></div><div class="stat-value">${value}</div></article>`;
 const heading=(tag,title,actions='')=>`<header class="page-heading"><div><h1>${title}</h1></div><div class="actions">${actions}${mobile?'':button('Refresh','refresh',false,'chart')}</div></header>`;
@@ -206,6 +209,42 @@ async function loadOrders(){
  catch(e){if(seq===orderSeq)orderList={error:e.message};}
  if(seq===orderSeq&&user&&route==='tickets')render();
 }
+// Refresh visible ticket orders without resetting scroll position or forms.
+let checkingOrderProgress=false;
+async function refreshOrderProgress(){
+ const snapshot=orderList,seq=orderSeq;
+ if(checkingOrderProgress||!user||route!=='tickets'||document.hidden||dialog.open||!snapshot?.rows||!ticketData?.event?.id||(orderFilter.view||'sales')!=='sales')return;
+ checkingOrderProgress=true;
+ try{
+  const value=await api('/api/orders?'+new URLSearchParams({view:'sales',...orderFilter,event:ticketData.event.id}));
+  if(seq!==orderSeq||snapshot!==orderList||!user||route!=='tickets'||document.hidden||dialog.open)return;
+  // Replace the whole view only for new orders or non-admission changes,
+  // and never interrupt an in-progress filter edit.
+  const withoutScans=({checked_in,admissions,...rest})=>rest;
+  if(value.total!==snapshot.total||JSON.stringify(value.rows.map(withoutScans))!==JSON.stringify(snapshot.rows.map(withoutScans))){
+   if(app.querySelector('#order-filters')?.contains(document.activeElement))return;
+   orderList=value;render();return;
+  }
+  const updated=new Map(value.rows.map(o=>[o.id,o]));
+  // Scan-only changes update the existing badges in place, including nodes
+  // that mobile.js has moved from the table into the touch-sized cards.
+  for(const row of snapshot.rows){
+   const fresh=updated.get(row.id);
+   Object.assign(row,{checked_in:fresh.checked_in,admissions:fresh.admissions});
+  }
+  for(const el of app.querySelectorAll('[data-order-status-id]')){
+   const row=updated.get(el.dataset.orderStatusId);
+   if(!row)continue;
+   const {label,className}=orderStatusBadge(row);
+   if(el.textContent!==label||!el.classList.contains(className)){
+    el.className='badge order-status-badge '+className;el.textContent=label;
+   }
+  }
+ }catch{/* Keep the last known data until the next successful refresh. */}
+ finally{checkingOrderProgress=false;}
+}
+setInterval(refreshOrderProgress,12000);
+document.addEventListener('visibilitychange',refreshOrderProgress);
 function tickets(){
  if(!ticketData)return heading('','Tickets & orders')+note(escape(orderList?.error||'Loading NYE 2026…'));
  const event=ticketData.event.id;
@@ -221,7 +260,7 @@ function tickets(){
  ${select('source','Source',[['','All sources'],...(m.sources||[]).map(s=>[s,s])])}
  ${select('sort','Sort orders',[['','Newest first'],...(attempts?[]:[['paid','Latest payment']]),['oldest','Oldest first'],['amount','Highest total']])}
  <button class="button primary">Apply</button><a class="button" href="/api/orders?${escape(new URLSearchParams({view,...f,event,export:'csv'}))}">Export results</a></form></details>`;
- const table=list?.rows?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Tickets</th><th>Net paid</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${list.rows.map(o=>`<tr${mobile?` data-order-card-date="${escape(date(o.paid_at||o.created_at))}"`:''}><td>${escape(o.order_number||o.id.slice(0,8))}${o.simulated||o.live_test?'<small>Test</small>':''}<small>${time(o.created_at)}</small></td><td>${escape(o.display_name||'Guest')}<small>${escape(o.email||'')}</small></td><td ${o.paid_at?`data-purchased="${Number(o.purchased_count)}" data-free="${Number(o.free_count)}"`:''}>${o.ticket_count}</td><td>${o.paid_at?money((o.total_minor-o.refunded_minor)/100,o.currency):'—'}</td><td>${escape(orderSource(o))}<small>${escape(o.source_attribution?.campaign||'')}</small></td><td>${badge(o.status.replace('_',' '))}${o.admissions_hold?'<small>Admissions hold</small>':''}<small>${escape(o.email_status||'')}</small></td><td><button class="row-button" data-action="order" data-id="${o.id}">View order</button></td></tr>`).join('')||empty(attempts?'No matching checkout attempts.':'No matching orders.',7)}</tbody></table></div>
+ const table=list?.rows?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Tickets</th><th>Net paid</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${list.rows.map(o=>`<tr${mobile?` data-order-card-date="${escape(date(o.paid_at||o.created_at))}"`:''}><td>${escape(o.order_number||o.id.slice(0,8))}${o.simulated||o.live_test?'<small>Test</small>':''}<small>${time(o.created_at)}</small></td><td>${escape(o.display_name||'Guest')}<small>${escape(o.email||'')}</small></td><td ${o.paid_at?`data-purchased="${Number(o.purchased_count)}" data-free="${Number(o.free_count)}"`:''}>${o.ticket_count}</td><td>${o.paid_at?money((o.total_minor-o.refunded_minor)/100,o.currency):'—'}</td><td>${escape(orderSource(o))}<small>${escape(o.source_attribution?.campaign||'')}</small></td><td>${orderBadge(o)}${o.admissions_hold?'<small>Admissions hold</small>':''}<small>${escape(o.email_status||'')}</small></td><td><button class="row-button" data-action="order" data-id="${o.id}">View order</button></td></tr>`).join('')||empty(attempts?'No matching checkout attempts.':'No matching orders.',7)}</tbody></table></div>
  <div class="table-footer"><button class="button" data-page="${list.page-1}" ${list.page?'':'disabled'}>Previous</button><span>${list.total} results · Page ${list.page+1}</span><button class="button" data-page="${list.page+1}" ${(list.page+1)*25>=list.total?'disabled':''}>Next</button></div>`:note(escape(list?.error||'Loading orders…'));
  const doorExport=!mobile ? '<a class="button" href="/api/door-report.csv">End-of-night CSV</a>' : '';
  return heading('','Tickets & orders',doorExport)+alerts(m)+
